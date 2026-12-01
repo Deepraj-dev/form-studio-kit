@@ -6,13 +6,15 @@ Form Studio Kit is a TypeScript SDK for embedding a visual form builder in React
 
 ## Install
 
-Use matching versions of React and React DOM (18 or 19) and an ES module-aware bundler. The package includes TypeScript declarations.
+Use matching versions of React and React DOM (18 or 19) and an ES module-aware bundler. The SDK works in JavaScript and includes declarations for TypeScript. Its UI targets browsers through React DOM.
 
 ```sh
 npm install form-studio-kit
 ```
 
 To try a local release tarball, run `npm install ./form-studio-kit-0.3.0.tgz` in your React app. Add `zod@^4` as a direct dependency when defining custom schemas.
+
+In a Next.js App Router project, embed the editor or renderer from a `"use client"` component and define event handlers in the client component tree. Import the stylesheet for the entry point you use.
 
 | Entry point | Use |
 | --- | --- |
@@ -236,7 +238,7 @@ if (result.success) {
 
 Pass a decoded value from `JSON.parse` or `response.json()` to `parseFormDocument`. The SDK validates the document envelope and uses the selected registry entry's schema for each field's configuration. Each issue has a path and a message. Configuration schemas must accept and return JSON objects. If a schema normalizes configuration, its output must also be valid input when the form is opened again.
 
-Use `createId()` when creating a document or field. It uses Web Crypto and requires a secure context in browsers. Keep IDs unique within the document and preserve them through edits. Each field has a unique `name`, which becomes its submission key. Documents store component type keys and configuration. React components and editor property metadata stay in the registry.
+Use `createId()` when creating a document or field. It uses Web Crypto to generate a UUID, including in browser contexts that expose `crypto.getRandomValues()` without `crypto.randomUUID()`. Keep IDs unique within the document and preserve them through edits. Each field has a unique `name`, which becomes its submission key. Documents store component type keys and configuration. React components and editor property metadata stay in the registry.
 
 To render custom and built-in fields together, create a registry with `createFieldRegistry({ ...builtInFields, rating })`, where `rating` is your field definition. Use it for both `parseFormDocument` and the renderer's `registry` prop. A field definition can supply a pure `getDefaultValue(config)` function and a pure `validate(value, config)` function. Return a user-facing error string or `undefined` from `validate`. Pass the generated `inputId` and accessibility props to the custom control so the renderer can label it and focus it when validation fails.
 

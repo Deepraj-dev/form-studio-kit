@@ -56,11 +56,17 @@ function isEmpty(value: FieldValue): boolean {
 }
 
 function matchesValue(left: FieldValue, right: FieldValue) {
-  if (Array.isArray(left) && Array.isArray(right)) {
-    const values = new Set(right)
-    return left.length === right.length && left.every(value => values.has(value))
+  if (!Array.isArray(left) || !Array.isArray(right)) return left === right
+  if (left.length !== right.length) return false
+
+  const counts = new Map<string, number>()
+  for (const value of right) counts.set(value, (counts.get(value) ?? 0) + 1)
+  for (const value of left) {
+    const remaining = counts.get(value) ?? 0
+    if (remaining === 0) return false
+    counts.set(value, remaining - 1)
   }
-  return left === right
+  return true
 }
 
 export function validateFields(fields: readonly ResolvedField[]): Map<string, string> {

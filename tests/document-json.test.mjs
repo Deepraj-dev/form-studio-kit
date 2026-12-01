@@ -10,6 +10,19 @@ function readFixture(name) {
   return readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8")
 }
 
+test("deeply nested invalid configuration reports the field path for both import versions", () => {
+  const nesting = 12_000
+  const config = '{"extra":' + "[".repeat(nesting) + "null" + "]".repeat(nesting) + "}"
+  for (const [version, name, properties] of [[1, "name", "config"], [0, "key", "props"]]) {
+    const json = `{"schemaVersion":${version},"id":"deep","title":"Deep","fields":[
+      {"id":"field","type":"text","${name}":"field","label":"Field","${properties}":${config}}
+    ]}`
+    const result = importFormDocument(json, builtInFields)
+    assert.equal(result.success, false)
+    assert.deepEqual(result.issues[0].path, ["fields", 0, properties])
+  }
+})
+
 test("exports and reimports the conditional onboarding form with stable IDs, sections, and rules", () => {
   const initial = parseFormDocument(JSON.parse(readFixture("conditional-onboarding")), builtInFields)
   assert.equal(initial.success, true)

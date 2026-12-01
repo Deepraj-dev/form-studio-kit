@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { exportFormDocument, importFormDocument, parseFormDocument } from "form-studio-kit"
+import { createFieldRegistry, defineField, exportFormDocument, importFormDocument, parseFormDocument } from "form-studio-kit"
 import { builtInFields, FormRenderer } from "form-studio-kit/renderer"
 import { duplicateField, deleteField } from "../dist/editor/document-edits.js"
 import { resolveSubmissionErrors } from "../dist/renderer/submission-errors.js"
 import { resolveVisibleGroups, submissionValues, validateFields } from "../dist/renderer/submission.js"
 import { createDrafts, snapshotValues } from "../dist/renderer/values.js"
+import { z } from "zod"
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/application-workflow.json", import.meta.url), "utf8"))
 const application = parseFormDocument(fixture, builtInFields)
@@ -114,4 +115,40 @@ test("server errors use submitted field names and unknown fields become a form e
   assert.match(resolveSubmissionErrors({ fieldErrors: { notes: "Hidden" } }, fields).message, /server rejected/)
   assert.deepEqual(resolveSubmissionErrors({ fieldErrors: { organization: " " } }, fields), { fields: [], message: undefined })
   assert.deepEqual(resolveSubmissionErrors(42, fields), { fields: [], message: undefined })
+  const inherited = Object.create({ organization: "Inherited error" })
+  assert.deepEqual(resolveSubmissionErrors({ fieldErrors: inherited }, fields), { fields: [], message: undefined })
+})
+
+test("custom array answers compare without regard to order while preserving repeated answers", () => {
+  const registry = createFieldRegistry({ tags: defineField({
+    label: "Tags", configSchema: z.strictObject({}), component: () => null,
+    getDefaultValue: () => [],
+  }) })
+  const parsed = parseFormDocument({ schemaVersion: 1, id: "tags", title: "Tags", fields: [
+    { id: "first", type: "tags", name: "first", label: "First", config: {} },
+    { id: "second", type: "tags", name: "second", label: "Second", config: {},
+      validateWith: { fieldId: "first", operator: "equals" } },
+  ] }, registry)
+  assert.equal(parsed.success, true)
+  const form = parsed.document
+  const errors = (first, second) => validateFields(resolveVisibleGroups(form, registry, createDrafts(form, { first, second }))
+    .flatMap(group => group.fields))
+  assert.equal(errors(["a", "b", "a"], ["b", "a", "a"]).size, 0)
+  assert.equal(errors(["a", "b", "b"], ["a", "a", "b"]).get("second"), "Second must match First.")
+})
+
+test("builtin validation handles leap centuries, inclusive number limits and nonfinite drafts", () => {
+  const form = { ...document, fields: [
+    { id: "day", type: "date", name: "day", label: "Day", config: {} },
+    { id: "amount", type: "number", name: "amount", label: "Amount", config: { min: -1, max: 1 } },
+  ] }
+  const errors = values => validateFields(resolveFields(values, form))
+  assert.equal(errors({ day: "2000-02-29", amount: -1 }).size, 0)
+  assert.equal(errors({ day: "0001-01-01", amount: 1 }).size, 0)
+  assert.equal(errors({ day: "1900-02-29" }).get("day"), "Enter a valid date.")
+  assert.equal(errors({ day: "0000-01-01" }).get("day"), "Enter a valid date.")
+  assert.equal(errors({ amount: 1.01 }).get("amount"), "Enter a number of at most 1.")
+  assert.equal(errors({ amount: -1.01 }).get("amount"), "Enter a number of at least -1.")
+  const groups = resolveVisibleGroups(form, builtInFields, new Map([["amount", { type: "number", value: NaN }]]))
+  assert.equal(validateFields(groups.flatMap(group => group.fields)).get("amount"), "Enter a valid number.")
 })

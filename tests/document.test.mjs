@@ -94,3 +94,14 @@ test("generates distinct stable IDs and keeps them unchanged during parsing", ()
   assert.equal(result.document.id, documentId)
   assert.equal(result.document.fields[0].id, fieldId)
 })
+
+test("generates valid UUIDs for documents and fields when Web Crypto lacks randomUUID", t => {
+  const crypto = globalThis.crypto
+  t.mock.getter(globalThis, "crypto", () => ({ getRandomValues: crypto.getRandomValues.bind(crypto) }))
+
+  const documentId = createId()
+  const fieldId = createId()
+  assert.match(documentId, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
+  assert.match(fieldId, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/)
+  assert.notEqual(documentId, fieldId)
+})

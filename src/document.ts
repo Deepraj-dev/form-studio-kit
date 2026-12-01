@@ -19,30 +19,39 @@ const nonBlank = z.string().refine(value => value.trim().length > 0, {
   message: "Expected non-blank text",
 })
 
-function isJsonValue(value: unknown, ancestors: Set<object>): value is JsonValue {
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
-    return true
-  }
-  if (typeof value === "number") return Number.isFinite(value)
-  if (typeof value !== "object" || ancestors.has(value)) return false
+function isJsonValue(input: unknown): input is JsonValue {
+  const pending: ({ value: unknown } | { leave: object })[] = [{ value: input }]
+  const ancestors = new Set<object>()
+  while (pending.length > 0) {
+    const item = pending.pop()!
+    if ("leave" in item) {
+      ancestors.delete(item.leave)
+      continue
+    }
 
-  const prototype: unknown = Object.getPrototypeOf(value)
-  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
-    return false
-  }
+    const { value } = item
+    if (value === null || typeof value === "string" || typeof value === "boolean") continue
+    if (typeof value === "number" && Number.isFinite(value)) continue
+    if (typeof value !== "object" || ancestors.has(value)) return false
 
-  ancestors.add(value)
-  const valid = Array.isArray(value)
-    ? Object.keys(value).length === value.length
-      && Array.from(value).every(item => isJsonValue(item, ancestors))
-    : Object.values(value).every(item => isJsonValue(item, ancestors))
-  ancestors.delete(value)
-  return valid
+    if (Array.isArray(value)) {
+      if (Object.keys(value).length !== value.length) return false
+    } else {
+      const prototype: unknown = Object.getPrototypeOf(value)
+      if (prototype !== Object.prototype && prototype !== null) return false
+    }
+    ancestors.add(value)
+    pending.push({ leave: value })
+    for (const child of Array.isArray(value) ? Array.from(value) : Object.values(value)) {
+      pending.push({ value: child })
+    }
+  }
+  return true
 }
 
 function isJsonObject(value: unknown): value is JsonObject {
   return value !== null && typeof value === "object" && !Array.isArray(value)
-    && isJsonValue(value, new Set())
+    && isJsonValue(value)
 }
 
 const configSchema = z.custom<JsonObject>(isJsonObject, "Expected a JSON configuration object")
@@ -147,7 +156,18 @@ function formatIssues(issues: readonly z.ZodIssue[], prefix: DocumentIssue["path
 }
 
 export function createId(): string {
-  return globalThis.crypto.randomUUID()
+  const crypto = globalThis.crypto
+  if (typeof crypto?.randomUUID === "function") return crypto.randomUUID()
+  if (typeof crypto?.getRandomValues !== "function") {
+    throw new Error("Creating a form or field ID requires Web Crypto.")
+  }
+
+  // Some browser contexts expose getRandomValues without randomUUID.
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("")
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-")
 }
 
 /** Validate parsed JSON and return a document typed to the supplied registry. */

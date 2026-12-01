@@ -69,6 +69,36 @@ test("keyboard destinations cover moves within a section, across its boundary, a
   assert.deepEqual(ids(document), [["nickname"], ["email", "name"], ["role"], []])
 })
 
+test("every field can reach every keyboard slot without changing other fields or references", () => {
+  const withRule = structuredClone(document)
+  withRule.fields.find(field => field.id === "role").showWhen = { fieldId: "nickname", operator: "equals", value: "Sam" }
+  const groups = groupFields(withRule)
+  for (const field of withRule.fields) {
+    const start = currentDestination(groups, field.id)
+    let destination = start
+    for (let index = 0; index < withRule.fields.length + groups.length; index++) {
+      destination = stepDestination(groups, field.id, destination, -1)
+    }
+    let previous
+    for (const [groupIndex, group] of groups.entries()) {
+      const siblings = group.fields.filter(sibling => sibling.id !== field.id)
+      for (let index = 0; index <= siblings.length; index++) {
+        assert.deepEqual(destination, { sectionId: group.section?.id, beforeId: siblings[index]?.id })
+        if (previous) assert.deepEqual(stepDestination(groups, field.id, destination, -1), previous)
+        const moved = moveField(withRule, field.id, destination) ?? withRule
+        const expected = ids(withRule).map(items => items.filter(id => id !== field.id))
+        expected[groupIndex].splice(index, 0, field.id)
+        assert.deepEqual(ids(moved), expected)
+        assert.deepEqual(moved.fields.find(item => item.id === "role").showWhen, withRule.fields.find(item => item.id === "role").showWhen)
+        assert.equal(parseFormDocument(moved, builtInFields).success, true)
+        previous = destination
+        destination = stepDestination(groups, field.id, destination, 1)
+      }
+    }
+    assert.deepEqual(destination, previous)
+  }
+})
+
 function sectionAt(sectionId, fieldIds, y, pickedId, inCanvas = true) {
   const canvas = {
     getRootNode: () => ({

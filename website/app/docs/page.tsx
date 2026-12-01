@@ -66,8 +66,9 @@ const sections: DocSection[] = [
   {
     id: "install", label: "Install the SDK", content: (
       <>
-        <p>Use matching React and React DOM versions (18 or 19) and a bundler that supports ES modules.</p>
+        <p>Use matching React and React DOM versions (18 or 19) and a bundler that supports ES modules. The SDK works in JavaScript and includes TypeScript declarations.</p>
         <CodeBlock code="npm install form-studio-kit" label="Terminal" />
+        <p>In Next.js App Router, use a client component for the editor or renderer and define event handlers in the client component tree. Import the stylesheet shown in the example.</p>
       </>
     ),
   },
