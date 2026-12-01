@@ -1,7 +1,7 @@
 "use client"
 
 import * as Tabs from "@radix-ui/react-tabs"
-import { Braces, Download, Eye, FileJson, LayoutGrid, Plus, Send, Upload } from "lucide-react"
+import { Braces, Download, Eye, FileJson, LayoutGrid, Monitor, Palette, Plus, Send, Smartphone, Upload } from "lucide-react"
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react"
 import { useId, useRef, useState } from "react"
 import Link from "next/link"
@@ -17,6 +17,15 @@ import { examples, initialDocument, legacyJson, playgroundRegistry } from "./exa
 type Feedback = { message: string; issues?: DocumentIssue[] }
 type Panel = "editor" | "preview" | "json" | "submission"
 
+const editorClasses = {
+  workspace: "playground-builder",
+  palette: "playground-palette",
+  paletteButton: "playground-field-type",
+  canvas: "playground-canvas",
+  properties: "playground-inspector",
+}
+const rendererClasses = { field: "playground-answer", control: "playground-control", submit: "playground-submit" }
+
 export function Playground() {
   const [document, setDocument] = useState<FormDocument>(initialDocument)
   const [editorKey, setEditorKey] = useState(0)
@@ -24,6 +33,8 @@ export function Playground() {
   const [feedback, setFeedback] = useState<Feedback>()
   const [submission, setSubmission] = useState<SubmittedValues>()
   const [panel, setPanel] = useState<Panel>("editor")
+  const [previewWidth, setPreviewWidth] = useState<"wide" | "phone">("wide")
+  const [appearance, setAppearance] = useState<"studio" | "custom">("studio")
   const tabs = useRef<Record<Panel, HTMLButtonElement | null>>({ editor: null, preview: null, json: null, submission: null })
   const fileRequest = useRef(0)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -55,7 +66,7 @@ export function Playground() {
     tabs.current[next]?.focus()
   }
 
-  function jumpToEditorPanel(section: "palette-panel" | "canvas-panel" | "properties-panel" | "preview") {
+  function jumpToEditorPanel(section: "palette-panel" | "canvas-panel" | "properties-panel") {
     const target = editorPanel.current?.querySelector<HTMLElement>(`.fsk-editor__${section}`)
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({ behavior: reducedMotion ? "instant" : "smooth", block: "start" })
@@ -153,8 +164,9 @@ export function Playground() {
               </Tabs.Trigger>
             ))}
           </Tabs.List>
-          {panel === "editor" && <Button variant="ghost" className="studio-preview-jump studio-preview-jump--desktop"
-            onClick={() => jumpToEditorPanel("preview")}><Eye size={17} aria-hidden="true" /> Jump to preview</Button>}
+          {panel === "editor" && <Button variant="primary" className="playground-open-preview" onClick={() => showPanel("preview")}>
+            <Eye size={17} aria-hidden="true" /> Test form
+          </Button>}
         </div>
 
         <div role={feedback?.issues ? "alert" : "status"} aria-atomic="true" className="transfer-status">
@@ -178,14 +190,15 @@ export function Playground() {
             <Button variant="ghost" className="studio-preview-jump" onClick={() => jumpToEditorPanel("palette-panel")}>Palette</Button>
             <Button variant="ghost" className="studio-preview-jump" onClick={() => jumpToEditorPanel("canvas-panel")}>Canvas</Button>
             <Button variant="ghost" className="studio-preview-jump" onClick={() => jumpToEditorPanel("properties-panel")}>Properties</Button>
-            <Button variant="ghost" className="studio-preview-jump" onClick={() => jumpToEditorPanel("preview")}>Preview</Button>
+
           </nav>
           <div className="playground-context">
             <p>{currentExample?.hint ?? "Add a field from the palette, then select it on the canvas to edit its properties."}</p>
             <Link href="/docs/editor/">Editor guide</Link>
           </div>
-          <FormEditor key={editorKey} document={document} registry={playgroundRegistry}
-            onChange={next => { setDocument(next); setSubmission(undefined) }} onPreviewSubmit={submit} />
+          <FormEditor key={editorKey} className="playground-form-editor" classNames={editorClasses} showPreview={false}
+            document={document} registry={playgroundRegistry}
+            onChange={next => { setDocument(next); setSubmission(undefined) }} />
         </Tabs.Content>
 
         <Tabs.Content value="preview" className="tab-panel workspace-panel" forceMount>
@@ -193,11 +206,32 @@ export function Playground() {
             <div><h2>Standalone preview</h2><p>Fill out the current form using the standalone renderer.</p></div>
             <Link href="/docs/renderer/">Renderer guide</Link>
           </div>
-          <div className="workspace-renderer">
-            {document.fields.length > 0
-              ? <FormRenderer key={editorKey} document={document} registry={playgroundRegistry} onSubmit={submit} />
-              : <p>Add a field in the editor to preview your form.</p>}
+          <div className="playground-preview-toolbar">
+            <div role="group" aria-label="Preview width" className="playground-segmented">
+              <Button variant="ghost" aria-pressed={previewWidth === "wide"} onClick={() => setPreviewWidth("wide")}>
+                <Monitor size={16} aria-hidden="true" /> Wide
+              </Button>
+              <Button variant="ghost" aria-pressed={previewWidth === "phone"} onClick={() => setPreviewWidth("phone")}>
+                <Smartphone size={16} aria-hidden="true" /> Phone
+              </Button>
+            </div>
+            <div role="group" aria-label="Form appearance" className="playground-segmented">
+              <Button variant="ghost" aria-pressed={appearance === "studio"} onClick={() => setAppearance("studio")}>Default styles</Button>
+              <Button variant="ghost" aria-pressed={appearance === "custom"} onClick={() => setAppearance("custom")}>
+                <Palette size={16} aria-hidden="true" /> Custom CSS
+              </Button>
+            </div>
           </div>
+          <div className="playground-preview-stage">
+            <div className="workspace-renderer" data-width={previewWidth}>
+              {document.fields.length > 0
+                ? <FormRenderer key={editorKey} className={appearance === "custom" ? "playground-branded-form" : "playground-default-form"}
+                    classNames={appearance === "custom" ? { ...rendererClasses, popup: "playground-branded-popup" } : rendererClasses} document={document} registry={playgroundRegistry} onSubmit={submit} />
+                : <div className="workspace-empty"><p>Add a field in the editor to preview your form.</p>
+                    <Button onClick={() => showPanel("editor")}>Back to editor</Button></div>}
+            </div>
+          </div>
+          {appearance === "custom" && <Link className="playground-styling-link" href="/docs/controls/#style-sdk">Use custom classes in your app</Link>}
         </Tabs.Content>
 
         <Tabs.Content value="json" className="tab-panel workspace-panel">

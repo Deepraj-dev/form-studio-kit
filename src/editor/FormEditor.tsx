@@ -1,5 +1,6 @@
 "use client"
 
+import { joinClasses } from "../join-classes.js"
 import { Button, Dropdown, Input } from "../controls/index.js"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import type { KeyboardEvent } from "react"
@@ -8,7 +9,7 @@ import type { FormDocument } from "../document.js"
 import { groupFields } from "../layout.js"
 import type { FieldRegistry } from "../registry.js"
 import { builtInFields, FormRenderer } from "../renderer/index.js"
-import type { SubmittedValues } from "../renderer/index.js"
+import type { FormRendererClassNames, SubmittedValues } from "../renderer/index.js"
 import { addField, deleteField, duplicateField, getPalette } from "./document-edits.js"
 import { FieldProperties } from "./FieldProperties.js"
 import { FieldCanvas } from "./FieldCanvas.js"
@@ -16,7 +17,17 @@ import { historyShortcut, recordEdit, stepHistory } from "./history.js"
 import type { HistoryDirection } from "./history.js"
 import { useEditorHistory } from "./useEditorHistory.js"
 
+export type FormEditorClassNames = Partial<Record<
+  "history" | "workspace" | "palette" | "paletteButton" | "canvas" | "group" | "field" | "fieldButton" |
+  "dragHandle" | "dragPreview" | "properties" | "preview", string | undefined
+>>
+
 export interface FormEditorProps {
+  className?: string | undefined
+  classNames?: FormEditorClassNames | undefined
+  showPreview?: boolean
+  previewClassName?: string | undefined
+  previewClassNames?: FormRendererClassNames | undefined
   document: FormDocument
   onChange: (document: FormDocument) => void
   registry?: FieldRegistry
@@ -28,7 +39,10 @@ export function FormEditor(props: FormEditorProps) {
   return <EditorInstance key={props.document.id} {...props} />
 }
 
-function EditorInstance({ document, onChange, registry = builtInFields, onPreviewSubmit }: FormEditorProps) {
+function EditorInstance({
+  document, onChange, registry = builtInFields, onPreviewSubmit, className, classNames, showPreview = true,
+  previewClassName, previewClassNames,
+}: FormEditorProps) {
   const id = useId()
   const palette = useMemo(() => getPalette(registry), [registry])
   const paletteRef = useRef<HTMLElement>(null)
@@ -123,9 +137,9 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
   }
 
   return (
-    <div className="fsk-editor">
+    <div className={joinClasses("fsk-editor", className)}>
       <div onKeyDown={onHistoryKeyDown} onBlur={closeGroup}>
-        <div className="fsk-editor__history" role="group" aria-label="Edit history">
+        <div className={joinClasses("fsk-editor__history", classNames?.history)} role="group" aria-label="Edit history">
           <Button type="button" aria-disabled={history.past.length === 0}
             aria-keyshortcuts="Control+Z Meta+Z" onClick={() => replay("undo")}>Undo</Button>
           <Button type="button" aria-disabled={history.future.length === 0}
@@ -134,8 +148,8 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
             {historyStatus?.document === document && historyStatus.message}
           </span>
         </div>
-        <div className="fsk-editor__workspace">
-          <section ref={paletteRef} className="fsk-editor__panel fsk-editor__palette-panel" aria-labelledby={`${id}-palette`} tabIndex={-1}>
+        <div className={joinClasses("fsk-editor__workspace", classNames?.workspace)}>
+          <section ref={paletteRef} className={joinClasses("fsk-editor__panel fsk-editor__palette-panel", classNames?.palette)} aria-labelledby={`${id}-palette`} tabIndex={-1}>
             <h2 id={`${id}-palette`}>Field palette</h2>
             {palette.length === 0 && <p>No field types are registered.</p>}
             {Boolean(document.sections?.length) && (
@@ -151,7 +165,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
             <ul className="fsk-editor__list">
               {palette.map(item => (
                 <li key={item.type}>
-                  <Button type="button" disabled={!item.config} onClick={() => create(item)}>Add {item.label}</Button>
+                  <Button type="button" className={classNames?.paletteButton} disabled={!item.config} onClick={() => create(item)}>Add {item.label}</Button>
                   {!item.config && <small>Needs valid initial configuration.</small>}
                 </li>
               ))}
@@ -159,7 +173,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
             {paletteError && <p role="alert" className="fsk-editor__errors">{paletteError}</p>}
           </section>
 
-          <section className="fsk-editor__panel fsk-editor__canvas-panel" aria-labelledby={`${id}-canvas`} tabIndex={-1}>
+          <section className={joinClasses("fsk-editor__panel fsk-editor__canvas-panel", classNames?.canvas)} aria-labelledby={`${id}-canvas`} tabIndex={-1}>
             <h2 id={`${id}-canvas`}>Canvas</h2>
             <label>
               Form title
@@ -169,7 +183,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
             </label>
             {invalidTitle && <p id={`${id}-title-error`} role="alert" className="fsk-editor__errors">Enter a form title.</p>}
             {document.fields.length === 0 && <p>Choose a field from the palette to start your form.</p>}
-            <FieldCanvas document={document} registry={registry} selectedId={selected?.id} onChange={edit}
+            <FieldCanvas classNames={classNames} document={document} registry={registry} selectedId={selected?.id} onChange={edit}
               revision={history.revision} onMove={(next, fieldId) => {
                 setSelectedId(fieldId)
                 record(next, fieldId)
@@ -180,7 +194,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
               }} />
           </section>
 
-          <section className="fsk-editor__panel fsk-editor__properties-panel" aria-labelledby={`${id}-properties`} tabIndex={-1}>
+          <section className={joinClasses("fsk-editor__panel fsk-editor__properties-panel", classNames?.properties)} aria-labelledby={`${id}-properties`} tabIndex={-1}>
             <h2 id={`${id}-properties`}>Field properties</h2>
             {selected ? (
               <FieldProperties key={selected.id} document={document} field={selected} registry={registry} onChange={edit}
@@ -198,17 +212,17 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
         </div>
       </div>
 
-      <section className="fsk-editor__panel fsk-editor__preview" aria-labelledby={`${id}-preview`} tabIndex={-1}>
+      {showPreview && <section className={joinClasses("fsk-editor__panel fsk-editor__preview", classNames?.preview)} aria-labelledby={`${id}-preview`} tabIndex={-1}>
         <h2 id={`${id}-preview`}>Live preview</h2>
         {document.fields.length === 0 ? <p>Fields will appear here as you add them.</p> : (
-          <FormRenderer document={document} registry={registry} submitLabel="Submit preview"
+          <FormRenderer className={previewClassName} classNames={previewClassNames} document={document} registry={registry} submitLabel="Submit preview"
             onSubmit={values => {
               setSubmitted(document)
               onPreviewSubmit?.(values)
             }} />
         )}
         {submitted === document && <p role="status">Preview submitted.</p>}
-      </section>
+      </section>}
     </div>
   )
 }

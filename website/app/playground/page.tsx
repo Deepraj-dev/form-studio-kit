@@ -13,7 +13,7 @@ export default function PlaygroundPage() {
       <header className="page-heading playground-heading">
         <div>
           <h1>Form playground</h1>
-          <p>Build a form, test it in the standalone renderer, and inspect the JSON your app saves and receives.</p>
+          <p>Edit an example, test its validation, and inspect the submitted data.</p>
         </div>
         <div className="button-row">
           <Link className="fsk-button fsk-button--secondary" href="/docs/api/">API reference</Link>

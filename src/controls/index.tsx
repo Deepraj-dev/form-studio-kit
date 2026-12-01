@@ -1,5 +1,7 @@
 "use client"
 
+import { joinClasses } from "../join-classes.js"
+
 import {
   autoUpdate, flip, offset, shift, size, FloatingFocusManager, FloatingPortal,
   useClick, useDismiss, useFloating, useInteractions, useListNavigation, useRole, useTypeahead,
@@ -34,6 +36,8 @@ export function Checkbox({ className, ...props }: Omit<InputProps, "type">) {
 }
 
 export interface DropdownProps {
+  className?: string | undefined
+  menuClassName?: string | undefined
   id?: string
   name?: string
   required?: boolean | undefined
@@ -64,7 +68,7 @@ function useControlPopup(open: boolean, setOpen: (open: boolean) => void, matchW
 }
 
 export function Dropdown({
-  name, required, disabled, value, options, placeholder = "Choose an option", onValueChange, ...triggerProps
+  name, required, disabled, value, options, className, menuClassName, placeholder = "Choose an option", onValueChange, ...triggerProps
 }: DropdownProps) {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
@@ -92,7 +96,7 @@ export function Dropdown({
   return (
     <>
       <Button {...getReferenceProps(triggerProps)} ref={refs.setReference}
-        className="fsk-dropdown" disabled={disabled} aria-required={required || undefined}>
+        className={joinClasses("fsk-dropdown", className)} disabled={disabled} aria-required={required || undefined}>
         <span>{options[selectedIndex]?.label ?? placeholder}</span>
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
           <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -102,7 +106,7 @@ export function Dropdown({
       {open && (
         <FloatingPortal>
           <FloatingFocusManager context={context} modal={false}>
-            <div ref={refs.setFloating} style={floatingStyles} data-positioned={isPositioned || undefined} className="fsk-popup fsk-dropdown-menu" {...getFloatingProps()}>
+            <div ref={refs.setFloating} style={floatingStyles} data-positioned={isPositioned || undefined} className={joinClasses("fsk-popup fsk-dropdown-menu", menuClassName)} {...getFloatingProps()}>
               {options.map((option, index) => (
                 <button key={option.value} type="button" className="fsk-dropdown-option" tabIndex={activeIndex === index ? 0 : -1}
                   ref={element => { items.current[index] = element }}
@@ -139,11 +143,12 @@ function toCalendarValue(day: Date) {
 }
 
 type DateInputProps = Omit<InputProps, "type" | "value" | "onChange"> & {
+  calendarClassName?: string | undefined
   value: string
   onValueChange: (value: string) => void
 }
 
-export function DateInput({ value, onValueChange, disabled, "aria-describedby": describedBy, ...inputProps }: DateInputProps) {
+export function DateInput({ value, onValueChange, disabled, calendarClassName, "aria-describedby": describedBy, ...inputProps }: DateInputProps) {
   const [open, setOpen] = useState(false)
   const hintId = useId()
   const selected = toCalendarDate(value)
@@ -169,7 +174,7 @@ export function DateInput({ value, onValueChange, disabled, "aria-describedby": 
       {open && (
         <FloatingPortal>
           <FloatingFocusManager context={context} modal={false} initialFocus={-1}>
-            <div ref={refs.setFloating} style={floatingStyles} data-positioned={isPositioned || undefined} className="fsk-popup fsk-calendar-popup"
+            <div ref={refs.setFloating} style={floatingStyles} data-positioned={isPositioned || undefined} className={joinClasses("fsk-popup fsk-calendar-popup", calendarClassName)}
               {...getFloatingProps({ "aria-label": "Choose a date" })}>
               <Suspense fallback={<span role="status">Loading calendar…</span>}>
                 <DayPicker mode="single" autoFocus selected={selected}

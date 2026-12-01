@@ -6,6 +6,7 @@ export const topics = [
   { slug: "custom-fields", title: "Custom fields", summary: "Register React components with typed configuration." },
   { slug: "controls", title: "Controls", summary: "Try the shared UI controls and use them in your own React components." },
   { slug: "api", title: "API reference", summary: "Find public exports by their package entry point." },
+  { slug: "changelog", title: "Changelog", summary: "Updates to the SDK, playground, and developer experience." },
 ] as const
 
 export function topicHref(slug: string) {

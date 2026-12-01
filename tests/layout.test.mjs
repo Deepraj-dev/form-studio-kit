@@ -105,6 +105,28 @@ test("pointer drops work in row gaps, section padding, and empty sections", () =
   assert.equal(moveField(document, "email", { sectionId: "profile", beforeId: "name" }), undefined)
 })
 
+test("the gap between sections gives a stable insertion target", () => {
+  const canvas = {
+    getRootNode: () => ({ elementFromPoint: () => canvas }),
+    closest: selector => selector === "[data-fsk-canvas]" ? canvas : null,
+    querySelectorAll: () => [group("contact", 20, 100, "email"), group("profile", 120, 200, "role")],
+  }
+  function group(sectionId, top, bottom, fieldId) {
+    return {
+      dataset: { fskGroup: sectionId },
+      closest: () => canvas,
+      getBoundingClientRect: () => ({ top, bottom }),
+      querySelectorAll: () => [{
+        dataset: { fskSlot: fieldId },
+        getBoundingClientRect: () => ({ top: top + 12, height: 40 }),
+      }],
+    }
+  }
+  assert.deepEqual(pointerDestination(canvas, 10, 103, "name"), { sectionId: "contact", beforeId: undefined })
+  assert.deepEqual(pointerDestination(canvas, 10, 117, "name"), { sectionId: "profile", beforeId: "role" })
+  assert.equal(pointerDestination(canvas, 10, 4, "name"), undefined)
+})
+
 test("drag auto-scroll uses the nearest scrollable element and falls back to the page at its limit", () => {
   const ownerDocument = { defaultView: { innerHeight: 500, innerWidth: 800 } }
   const makeScroller = (height, scrollHeight) => ({
@@ -143,7 +165,36 @@ test("the editor exposes reorder controls and the standalone renderer follows vi
 
   const html = renderToStaticMarkup(createElement(FormRenderer, { document, onSubmit: () => {} }))
   assert.ok(html.indexOf('name="nickname"') < html.indexOf("<legend>Contact details</legend>"))
-  assert.match(html, /<fieldset><legend>Contact details<\/legend>.*name="email".*name="fullName".*<\/fieldset>/)
+  assert.match(html, /<fieldset[^>]*><legend>Contact details<\/legend>.*name="email".*name="fullName".*<\/fieldset>/)
   assert.ok(html.indexOf("<legend>Contact details</legend>") < html.indexOf("<legend>Profile</legend>"))
   assert.doesNotMatch(html, /<legend>Other details<\/legend>/)
+})
+
+
+test("editor classes are additive and the embedded preview can be omitted", () => {
+  const html = renderToStaticMarkup(createElement(FormEditor, {
+    document,
+    onChange() {},
+    className: "custom-editor",
+    classNames: { canvas: "custom-canvas", field: "custom-row", dragHandle: "custom-grip" },
+    showPreview: false,
+  }))
+  assert.match(html, /class="fsk-editor custom-editor"/)
+  assert.match(html, /class="fsk-editor__panel fsk-editor__canvas-panel custom-canvas"/)
+  assert.match(html, /class="fsk-editor__field custom-row"/)
+  assert.match(html, /fsk-editor__handle custom-grip/)
+  assert.doesNotMatch(html, /Live preview/)
+})
+
+test("renderer class hooks preserve control styling and field identity", () => {
+  const html = renderToStaticMarkup(createElement(FormRenderer, {
+    document,
+    onSubmit() {},
+    className: "custom-form",
+    classNames: { field: "custom-field", control: "custom-control", submit: "custom-submit" },
+  }))
+  assert.match(html, /class="fsk-form custom-form"/)
+  assert.match(html, /class="custom-field" data-field-id="email" data-field-type="email"/)
+  assert.match(html, /fsk-input custom-control/)
+  assert.match(html, /fsk-button--primary custom-submit/)
 })

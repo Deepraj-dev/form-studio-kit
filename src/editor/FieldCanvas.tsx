@@ -1,5 +1,7 @@
+import { joinClasses } from "../join-classes.js"
+import type { FormEditorClassNames } from "./FormEditor.js"
 import { Button, Input } from "../controls/index.js"
-import { useEffect, useId, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { PointerEvent } from "react"
 import { createPortal } from "react-dom"
 import type { FormDocument, FormSection } from "../document.js"
@@ -11,7 +13,10 @@ import { autoScroll, scrollContainers, currentDestination, describeDestination, 
 import type { FieldDestination } from "./reorder.js"
 import type { EditorChange } from "./history.js"
 
+const useCommitLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
+
 interface FieldCanvasProps {
+  classNames: FormEditorClassNames | undefined
   document: FormDocument
   registry: FieldRegistry
   selectedId: string | undefined
@@ -44,21 +49,24 @@ interface PointerGesture {
   containers: Element[]
   overlayWidth: number
   overlayHeight: number
+  grabX: number
+  grabY: number
 }
 
 export function FieldCanvas({
-  document, registry, selectedId, revision, onChange, onMove, onSelect, registerFieldButton,
+  document, registry, selectedId, revision, onChange, onMove, onSelect, registerFieldButton, classNames,
 }: FieldCanvasProps) {
   const id = useId()
-  const groups = groupFields(document)
+  const groups = useMemo(() => groupFields(document), [document])
   const canvas = useRef<HTMLDivElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const handleButtons = useRef(new Map<string, HTMLButtonElement>())
   const sectionInputs = useRef(new Map<string, HTMLInputElement>())
   const pointer = useRef<PointerGesture | undefined>(undefined)
   const dragPreview = useRef<HTMLDivElement | null>(null)
-  const suppressClick = useRef(false)
-  const focusRequest = useRef<{ fieldId: string } | { sectionId: string | undefined } | undefined>(undefined)
+  const motion = useRef<Animation[]>([])
+  const dropLayout = useRef<{ document: FormDocument; positions: Map<string, DOMRect> } | undefined>(undefined)
+  const focusRequest = useRef<{ fieldId: string; preventScroll: boolean } | { sectionId: string | undefined } | undefined>(undefined)
   const [drag, setSession] = useState<ReorderSession>()
   const session = drag?.document === document && drag.revision === revision ? drag : undefined
   const [announcement, announce] = useState("")
@@ -67,7 +75,6 @@ export function FieldCanvas({
     const gesture = pointer.current
     if (gesture?.document === document && gesture.revision === revision) {
       if (gesture.frame !== undefined) gesture.view.cancelAnimationFrame(gesture.frame)
-      if (gesture.active) suppressClick.current = true
       pointer.current = undefined
     }
   }, [document, revision])
@@ -81,7 +88,7 @@ export function FieldCanvas({
       : focus.sectionId === undefined ? addButton.current : sectionInputs.current.get(focus.sectionId)
     if (target) {
       focusRequest.current = undefined
-      target.focus()
+      target.focus({ preventScroll: "fieldId" in focus && focus.preventScroll })
     }
   }, [document])
 
@@ -90,7 +97,33 @@ export function FieldCanvas({
     canvas.current?.querySelector("[data-fsk-target]")?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [session])
 
-  function finish(fieldId: string, destination: FieldDestination | undefined) {
+  useCommitLayoutEffect(() => {
+    const pending = dropLayout.current
+    dropLayout.current = undefined
+    const root = canvas.current
+    if (pending?.document !== document || !root) return
+
+    for (const row of Array.from(root.querySelectorAll<HTMLElement>(":scope > section > ol > li[data-fsk-slot]"))) {
+      const before = pending.positions.get(row.dataset.fskSlot ?? "")
+      if (!before || typeof row.animate !== "function") continue
+      const after = row.getBoundingClientRect()
+      const x = before.left - after.left
+      const y = before.top - after.top
+      if (Math.abs(x) + Math.abs(y) < 1) continue
+      const animation = row.animate([
+        { transform: `translate(${x}px, ${y}px)` },
+        { transform: "none" },
+      ], { duration: 190, easing: "cubic-bezier(.2,.75,.25,1)" })
+      motion.current.push(animation)
+      animation.onfinish = () => { motion.current = motion.current.filter(item => item !== animation) }
+    }
+  }, [document])
+
+  useEffect(() => () => {
+    for (const animation of motion.current) animation.cancel()
+  }, [])
+
+  function finish(fieldId: string, destination: FieldDestination | undefined, gesture?: PointerGesture) {
     const field = document.fields.find(field => field.id === fieldId)
     const edited = destination && moveField(document, fieldId, destination)
     setSession(undefined)
@@ -101,12 +134,19 @@ export function FieldCanvas({
 
     const placement = describeDestination(groups, fieldId, destination)
     announce(`Moved ${field.label} to ${placement}.`)
-    focusRequest.current = { fieldId }
+    if (gesture && canvas.current && !gesture.view.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const positions = new Map<string, DOMRect>()
+      for (const row of Array.from(canvas.current.querySelectorAll<HTMLElement>(":scope > section > ol > li[data-fsk-slot]"))) {
+        const id = row.dataset.fskSlot
+        if (id) positions.set(id, id === fieldId && dragPreview.current ? dragPreview.current.getBoundingClientRect() : row.getBoundingClientRect())
+      }
+      dropLayout.current = { document: edited, positions }
+    }
+    focusRequest.current = { fieldId, preventScroll: Boolean(gesture) }
     onMove(edited, fieldId)
   }
 
   function cancel() {
-    if (pointer.current?.active) suppressClick.current = true
     stopPointer()
     setSession(undefined)
     announce("Reordering canceled.")
@@ -129,14 +169,23 @@ export function FieldCanvas({
     pointer.current = undefined
   }
 
-  function placePreview(gesture: PointerGesture) {
+  const placePreview = useCallback((gesture: PointerGesture) => {
     const preview = dragPreview.current
     if (!preview) return
     const { x, y, view, overlayWidth, overlayHeight } = gesture
-    const left = Math.max(8, Math.min(x + 14, view.innerWidth - overlayWidth - 8))
-    const top = Math.max(8, Math.min(y + 12, view.innerHeight - overlayHeight - 8))
+    const left = Math.max(8, Math.min(x - gesture.grabX, view.innerWidth - overlayWidth - 8))
+    const top = Math.max(8, Math.min(y - gesture.grabY, view.innerHeight - overlayHeight - 8))
     preview.style.transform = `translate3d(${left}px, ${top}px, 0)`
-  }
+  }, [])
+
+  const registerDragPreview = useCallback((element: HTMLDivElement | null) => {
+    dragPreview.current = element
+    const gesture = pointer.current
+    if (element && gesture) {
+      gesture.overlayHeight = element.offsetHeight
+      placePreview(gesture)
+    }
+  }, [placePreview])
 
   function queuePointerFrame(gesture: PointerGesture) {
     if (gesture.frame !== undefined || !canvas.current) return
@@ -160,11 +209,16 @@ export function FieldCanvas({
     if (!event.isPrimary || event.button !== 0 || !view || !canvas.current
       || (pointer.current?.document === document && pointer.current.revision === revision)) return
 
-    suppressClick.current = false
+    const row = event.currentTarget.closest("[data-fsk-slot]")?.getBoundingClientRect()
+    if (!row) return
+    for (const animation of motion.current) animation.cancel()
+    motion.current = []
+
     pointer.current = {
       document, revision, pointerId: event.pointerId, fieldId, x: event.clientX, y: event.clientY, active: false,
       view, frame: undefined, lastFrame: undefined, containers: [],
-      overlayWidth: Math.max(0, Math.min(240, view.innerWidth - 16)), overlayHeight: 0,
+      overlayWidth: row.width, overlayHeight: row.height,
+      grabX: event.clientX - row.left, grabY: event.clientY - row.top,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -191,8 +245,10 @@ export function FieldCanvas({
     stopPointer()
     if (!gesture.active || gesture.document !== document || gesture.revision !== revision || !canvas.current) return
 
-    suppressClick.current = true
-    finish(gesture.fieldId, pointerDestination(canvas.current, event.clientX, event.clientY, gesture.fieldId))
+    gesture.x = event.clientX
+    gesture.y = event.clientY
+    placePreview(gesture)
+    finish(gesture.fieldId, pointerDestination(canvas.current, gesture.x, gesture.y, gesture.fieldId), gesture)
   }
 
   function losePointer(event: PointerEvent<HTMLButtonElement>) {
@@ -211,13 +267,13 @@ export function FieldCanvas({
   const pointerGesture = pointer.current
 
   return (
-    <div ref={canvas} data-fsk-canvas="" className="fsk-editor__canvas">
+    <div ref={canvas} data-fsk-canvas="" data-fsk-dragging={session?.mode === "pointer" || undefined} className="fsk-editor__canvas">
       <Button type="button" ref={addButton} onClick={() => {
         const change = addSection(document)
         focusRequest.current = { sectionId: change.sectionId }
         onChange(change.document)
       }}>Add section</Button>
-      <p id={`${id}-instructions`} className={document.fields.length === 0 ? "fsk-editor__sr-only" : undefined}>
+      <p id={`${id}-instructions`} className="fsk-editor__sr-only">
         Drag the reorder handle or press Space or Enter to pick up a field. Press Up or Down to move through positions
         and sections. Press Space or Enter to drop, or Escape to cancel.
       </p>
@@ -229,7 +285,7 @@ export function FieldCanvas({
         const atEnd = sameDestination(session?.destination, { sectionId, beforeId: undefined })
 
         return (
-          <section className="fsk-editor__group" key={sectionId ?? ""} aria-label={groupTitle}
+          <section className={joinClasses("fsk-editor__group", classNames?.group)} key={sectionId ?? ""} aria-label={groupTitle}
             data-fsk-group={sectionId ?? ""}
             data-fsk-drag-over={session?.destination ? session.destination.sectionId === sectionId || undefined : undefined}>
             {section ? (
@@ -245,16 +301,16 @@ export function FieldCanvas({
               {fields.map(field => {
                 const picked = session?.fieldId === field.id
                 return (
-                  <li className="fsk-editor__field" key={field.id} data-fsk-slot={field.id}
+                  <li className={joinClasses("fsk-editor__field", classNames?.field)} key={field.id} data-fsk-slot={field.id} data-field-type={field.type}
                     data-fsk-picked={picked || undefined}
                     data-fsk-target={sameDestination(session?.destination, { sectionId, beforeId: field.id }) || undefined}>
-                    <Button type="button" className="fsk-editor__field-button" aria-pressed={field.id === selectedId}
+                    <Button type="button" className={joinClasses("fsk-editor__field-button", classNames?.fieldButton)} aria-pressed={field.id === selectedId}
                       ref={button => { registerFieldButton(field.id, button) }}
                       onClick={() => onSelect(field.id)}>
                       <span>{field.label}</span>
                       <small>{getRegistryEntry(registry, field.type)?.label ?? field.type}</small>
                     </Button>
-                    <Button type="button" className="fsk-editor__handle"
+                    <Button type="button" className={joinClasses("fsk-editor__handle", classNames?.dragHandle)}
                       aria-label={`Reorder ${field.label}`} aria-describedby={`${id}-instructions`}
                       aria-pressed={picked}
                       ref={button => {
@@ -262,11 +318,7 @@ export function FieldCanvas({
                         else handleButtons.current.delete(field.id)
                       }}
                       onClick={event => {
-                        if (event.detail > 0 && suppressClick.current) {
-                          suppressClick.current = false
-                          return
-                        }
-                        activateKeyboard(field.id, field.label)
+                        if (event.detail === 0) activateKeyboard(field.id, field.label)
                       }}
                       onPointerDown={event => startPointer(event, field.id)}
                       onPointerMove={trackPointer} onPointerUp={endPointer}
@@ -313,14 +365,8 @@ export function FieldCanvas({
         )
       })}
       {movingField && pointerGesture && canvas.current && createPortal(
-        <div className="fsk-editor__drag-preview" aria-hidden="true" style={{ width: pointerGesture.overlayWidth }}
-          ref={element => {
-            dragPreview.current = element
-            if (element) {
-              pointerGesture.overlayHeight = element.offsetHeight
-              placePreview(pointerGesture)
-            }
-          }}>
+        <div className={joinClasses("fsk-editor__drag-preview", classNames?.dragPreview)} aria-hidden="true" style={{ width: pointerGesture.overlayWidth }}
+          ref={registerDragPreview}>
           <strong>{movingField.label}</strong>
           <small>{getRegistryEntry(registry, movingField.type)?.label ?? movingField.type}</small>
         </div>,

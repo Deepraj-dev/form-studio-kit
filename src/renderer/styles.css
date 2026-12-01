@@ -43,8 +43,8 @@
 .fsk-button[aria-pressed="true"] { border-color: var(--fsk-accent, #204e9c); background: var(--fsk-tint, #eef4ff); }
 
 @media (hover: hover) {
-  .fsk-button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--fsk-accent, #204e9c); background: var(--fsk-tint, #eef4ff); }
-  .fsk-button--primary:hover:not(:disabled) { background: var(--fsk-accent-hover, #173e7e); }
+  .fsk-button:hover:where(:not(:disabled, [aria-disabled="true"])) { border-color: var(--fsk-accent, #204e9c); background: var(--fsk-tint, #eef4ff); }
+  .fsk-button--primary:hover:where(:not(:disabled, [aria-disabled="true"])) { border-color: transparent; background: var(--fsk-accent-hover, #173e7e); }
 }
 
 .fsk-input {

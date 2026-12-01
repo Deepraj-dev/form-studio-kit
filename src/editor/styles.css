@@ -151,7 +151,10 @@
   font: 1rem/1.35 var(--fsk-font, system-ui, sans-serif);
   pointer-events: none;
   overflow-wrap: anywhere;
+  max-inline-size: calc(100vw - 16px);
+  will-change: transform;
 }
+.fsk-editor__canvas[data-fsk-dragging] { cursor: grabbing; user-select: none; }
 .fsk-editor__drag-preview strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .fsk-editor__drag-preview small { color: var(--fsk-muted, #4d5f76); }
 .fsk-editor__sr-only {

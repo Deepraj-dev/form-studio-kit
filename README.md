@@ -12,7 +12,7 @@ Use matching versions of React and React DOM (18 or 19) and an ES module-aware b
 npm install form-studio-kit
 ```
 
-To try a local release tarball, run `npm install ./form-studio-kit-0.1.0.tgz` in your React app. Add `zod@^4` as a direct dependency when defining custom schemas.
+To try a local release tarball, run `npm install ./form-studio-kit-0.2.0.tgz` in your React app. Add `zod@^4` as a direct dependency when defining custom schemas.
 
 | Entry point | Use |
 | --- | --- |
@@ -22,6 +22,44 @@ To try a local release tarball, run `npm install ./form-studio-kit-0.1.0.tgz` in
 | `form-studio-kit/editor/styles.css` | Editor and shared control styles |
 | `form-studio-kit/renderer/styles.css` | Standalone renderer and shared control styles |
 | `form-studio-kit/controls` | Reusable Button, Input, Textarea, Checkbox, Dropdown, and DateInput |
+
+## What's new in 0.2.0
+
+- **Custom CSS classes** for the editor and renderer, including field controls, popup menus, and drag previews. Both components support CSS modules, utility classes, and regular CSS.
+- **Drag and drop** keeps the preview at the grab point, maintains an insertion target between sections, and animates the affected rows after a drop. Keyboard reordering still works and the drop animation respects reduced-motion preferences.
+- **Playground** now separates the editor from the standalone preview. Select **Test form**, switch between **Wide** and **Phone**, or toggle **Custom CSS** without resetting answers. **Submitted values** shows the payload your app receives, and **Form JSON** supports validation, import, and download.
+
+[Open the playground](https://deepraj-dev.github.io/form-studio-kit/playground/) · [Read the styling guide](https://deepraj-dev.github.io/form-studio-kit/docs/controls/#style-sdk)
+
+### Style the SDK with your own classes
+
+Pass `className` to either component root and `classNames` for individual elements. Your classes are appended to the default classes, so you can use CSS modules, utility classes, or global CSS.
+
+```tsx
+<FormEditor
+  document={document}
+  onChange={setDocument}
+  className="builder"
+  classNames={{ palette: "builder-tools", canvas: "builder-canvas", dragHandle: "builder-grip" }}
+  previewClassNames={{ submit: "booking-submit" }}
+/>
+
+<FormRenderer
+  document={document}
+  onSubmit={handleSubmit}
+  className="booking-form"
+  classNames={{ field: "booking-field", control: "booking-input", popup: "booking-menu", submit: "booking-submit" }}
+/>
+```
+
+| Component | Available class slots |
+| --- | --- |
+| `FormEditorClassNames` | `history`, `workspace`, `palette`, `paletteButton`, `canvas`, `group`, `field`, `fieldButton`, `dragHandle`, `dragPreview`, `properties`, `preview` |
+| `FormRendererClassNames` | `title`, `section`, `sectionTitle`, `field`, `label`, `control`, `popup`, `error`, `validationSummary`, `submit` |
+
+Use the renderer's `popup` slot for menus and calendars. They render outside the form element. Custom fields can forward the `className` and `popupClassName` props. For standalone controls, use `menuClassName` on `Dropdown` and `calendarClassName` on `DateInput`. Renderer field wrappers expose `data-field-id` and `data-field-type` for targeting individual fields.
+
+The editor shows an embedded preview by default. Use `previewClassName` to style its form root and `previewClassNames` to style its elements. Set `showPreview={false}` to place the standalone renderer elsewhere.
 
 ## Embed the form editor
 
@@ -232,7 +270,7 @@ Editing benchmarks ran on an Apple M4 with Node 24.21.0. Each case used 40 warmu
 
 ```sh
 npm pack
-npm run test:integration -- --tarball ./form-studio-kit-0.1.0.tgz
+npm run test:integration -- --tarball ./form-studio-kit-0.2.0.tgz
 ```
 
 The check installs the exact archive into a clean React app. It verifies the public exports, editor stylesheet, and TypeScript declarations with NodeNext and Bundler resolution, then renders both entry points.

@@ -6,6 +6,7 @@ import type { FieldComponentProps, FieldValue, JsonObject } from "../registry.js
 function inputAttributes(props: FieldComponentProps<JsonObject>) {
   return {
     id: props.inputId,
+    className: props.className,
     name: props.name,
     required: props.required,
     "aria-invalid": props.invalid || undefined,
@@ -112,7 +113,7 @@ const select = defineField({
     path: ["defaultValue"], message: "Default value must match an option",
   }),
   component: props => (
-    <Dropdown {...inputAttributes(props)} value={typeof props.value === "string" ? props.value : ""}
+    <Dropdown {...inputAttributes(props)} menuClassName={props.popupClassName} value={typeof props.value === "string" ? props.value : ""}
       options={[{ value: "", label: "Choose an option" }, ...props.config.options]}
       onValueChange={value => props.onChange(value || null)} />
   ),
@@ -141,7 +142,7 @@ const date = defineField({
   label: "Date",
   configSchema: z.strictObject({ defaultValue: calendarDate.optional() }),
   component: props => (
-    <DateInput {...inputAttributes(props)} value={typeof props.value === "string" ? props.value : ""}
+    <DateInput {...inputAttributes(props)} calendarClassName={props.popupClassName} value={typeof props.value === "string" ? props.value : ""}
       onValueChange={value => props.onChange(value || null)} />
   ),
   editableProperties: { defaultValue: { label: "Default date", control: "date" } },

@@ -18,7 +18,7 @@ assert.equal(production.basePath, base)
 assert.equal(production.output, "export")
 const { values: options } = parseArgs({ options: { browser: { type: "boolean" } } })
 const primaryRoutes = [
-  { path: "/", title: "Add a form builder to your" },
+  { path: "/", title: "Build forms visually." },
   { path: "/playground/", title: "Form playground" },
   { path: "/docs/", title: "Quickstart" },
 ]
@@ -29,6 +29,7 @@ const guides = [
   { path: "/docs/custom-fields/", title: "Custom fields", anchor: "register" },
   { path: "/docs/controls/", title: "Controls", anchor: "try-controls" },
   { path: "/docs/api/", title: "API reference", anchor: "api-root" },
+  { path: "/docs/changelog/", title: "Changelog", anchor: "version-0-2-0" },
 ]
 const routes = [...primaryRoutes, ...guides]
 const checkedStylesheets = new Set()
@@ -96,6 +97,7 @@ const docs = readFileSync(exportedFile(origin + base + "/docs/"), "utf8")
 for (const guide of guides) {
   assert.ok(docs.includes(`href="${base}${guide.path}"`), `Missing navigation to ${guide.path}.`)
 }
+assert.doesNotMatch(docs, /id="whats-new"/, "Release notes belong on the Changelog page.")
 assert.ok(docs.includes(`href="${repositoryUrl}"`), "Missing the repository link.")
 assert.match(docs, /href="https:\/\/www\.npmjs\.com\/package\/form-studio-kit"/)
 const manifestPath = new URL("../package.json", import.meta.url)
@@ -190,14 +192,18 @@ if (options.browser) {
       assert.equal(await properties.evaluate(panel => panel === document.activeElement), true)
       const longLabel = "Mobile contact details for the team account " + "LongUnbrokenLabel".repeat(5)
       await properties.getByLabel("Field label", { exact: true }).fill(longLabel)
-      await editorNavigation.getByRole("button", { name: "Preview" }).tap()
-      const preview = narrowPage.getByRole("region", { name: "Live preview" })
-      assert.equal(await preview.evaluate(panel => panel === document.activeElement), true)
+      await narrowPage.getByRole("tab", { name: "Standalone preview" }).tap()
+      const preview = narrowPage.getByRole("tabpanel", { name: "Standalone preview" })
+      await preview.getByRole("button", { name: "Phone" }).tap()
+      await preview.getByRole("button", { name: "Custom CSS" }).tap()
+      await preview.locator("form.playground-branded-form").waitFor()
+      await preview.locator('[data-width="phone"]').waitFor()
       await preview.getByLabel(longLabel).waitFor()
       assert.equal(await narrowPage.evaluate(() => document.documentElement.scrollWidth), 320)
+      await narrowPage.getByRole("tab", { name: "Editor", exact: true }).tap()
       await editorNavigation.getByRole("button", { name: "Palette" }).tap()
       await narrowPage.getByRole("button", { name: "Add Date", exact: true }).tap()
-      await editorNavigation.getByRole("button", { name: "Preview" }).tap()
+      await narrowPage.getByRole("tab", { name: "Standalone preview" }).tap()
       const date = preview.getByRole("textbox", { name: "Date", exact: true })
       await date.fill("2027-01-15")
       await preview.getByRole("button", { name: "Open calendar" }).tap()
@@ -251,16 +257,32 @@ if (options.browser) {
     await page.getByRole("heading", { name: "Form playground", exact: true }).waitFor()
     await page.goto(origin + base + "/docs/")
     await page.getByRole("heading", { name: "Quickstart" }).waitFor()
+    await page.locator(".handbook-sidebar__mobile summary").click()
     await page.getByRole("navigation", { name: "Documentation sections" }).getByRole("link", { name: "Renderer" }).click()
     await page.getByRole("heading", { name: "Renderer", exact: true }).waitFor()
     await page.getByText("SavedForm.tsx", { exact: true }).waitFor()
     await page.goto(origin + base + "/playground/")
 
+    const editorSelection = page.getByRole("tab", { name: "Editor", exact: true })
+    const tabBorder = await editorSelection.evaluate(tab => {
+      const style = getComputedStyle(tab)
+      return [style.borderBottomLeftRadius, style.borderBottomRightRadius, style.borderBottomWidth]
+    })
+    assert.deepEqual(tabBorder, ["0px", "0px", "2px"], "The selected tab needs a straight underline.")
+    const testForm = page.getByRole("button", { name: "Test form" })
+    const buttonColors = () => testForm.evaluate(button => {
+      const { color, backgroundColor } = getComputedStyle(button)
+      return { color, backgroundColor }
+    })
+    assert.deepEqual(await buttonColors(), { color: "rgb(255, 255, 255)", backgroundColor: "rgb(88, 60, 201)" })
+    await testForm.hover()
+    assert.deepEqual(await buttonColors(), { color: "rgb(255, 255, 255)", backgroundColor: "rgb(70, 43, 169)" })
+    await testForm.click()
     const form = page.getByRole("form", { name: "Team onboarding" })
     await form.getByRole("combobox", { name: "Account type" }).click()
     await page.getByRole("option", { name: "Business", exact: true }).click()
     await form.getByLabel("Company name").fill("Acme Studio")
-    await form.getByRole("button", { name: "Submit preview" }).click()
+    await form.getByRole("button", { name: "Submit", exact: true }).click()
     const payload = page.getByRole("tabpanel", { name: "Submitted values" }).locator("pre")
     await payload.waitFor()
     assert.deepEqual(JSON.parse(await payload.textContent()), { accountType: "business", companyName: "Acme Studio" })
@@ -276,6 +298,7 @@ if (options.browser) {
     await jsonTab.click()
     await json.fill(exported)
     await page.getByRole("button", { name: "Import JSON" }).click()
+    await page.getByRole("button", { name: "Test form" }).click()
     await form.waitFor()
 
     await page.getByRole("combobox", { name: "Load example" }).click()
@@ -290,6 +313,7 @@ if (options.browser) {
     await page.getByRole("button", { name: "Validate JSON" }).click()
     await page.getByRole("alert").filter({ hasText: "Unsupported schemaVersion 42" }).waitFor()
     await editorTab.click()
+    await page.getByRole("button", { name: "Test form" }).click()
     await legacyForm.waitFor()
     await page.getByRole("combobox", { name: "Load example" }).click()
     await page.getByRole("option", { name: "All built-in fields", exact: true }).click()

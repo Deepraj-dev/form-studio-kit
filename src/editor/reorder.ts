@@ -79,7 +79,21 @@ export function moveField(document: FormDocument, fieldId: string, destination: 
 
 export function pointerDestination(canvas: HTMLElement, x: number, y: number, pickedId: string): FieldDestination | undefined {
   const root = canvas.getRootNode() as Document | ShadowRoot
-  const group = root.elementFromPoint?.(x, y)?.closest<HTMLElement>("[data-fsk-group]")
+  const hit = root.elementFromPoint?.(x, y)
+  let group = hit?.closest<HTMLElement>("[data-fsk-group]")
+  if (!group && hit?.closest("[data-fsk-canvas]") === canvas) {
+    const groups = canvas.querySelectorAll<HTMLElement>(":scope > [data-fsk-group]")
+    for (let index = 1; index < groups.length; index++) {
+      const previous = groups[index - 1]!
+      const next = groups[index]!
+      const bottom = previous.getBoundingClientRect().bottom
+      const top = next.getBoundingClientRect().top
+      if (y >= bottom && y <= top) {
+        group = y < (bottom + top) / 2 ? previous : next
+        break
+      }
+    }
+  }
   if (!group || group.closest("[data-fsk-canvas]") !== canvas) return undefined
 
   // Keep the whole section usable, including row gaps and section padding.

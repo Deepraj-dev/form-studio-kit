@@ -40,6 +40,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <span>Form Studio Kit <span className="footer-divider">·</span> MIT licensed</span>
             </span>
             <div>
+              <Link href="/docs/changelog/">Changelog</Link>
               <a href={repositoryUrl}>Source on GitHub</a>
               <a href={npmUrl}>Package on npm</a>
             </div>

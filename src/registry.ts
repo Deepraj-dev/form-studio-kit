@@ -8,6 +8,9 @@ export type FieldValue = null | boolean | number | string
 
 export interface FieldComponentProps<Config extends JsonObject> {
   config: Readonly<Config>
+  /** Forward this host-supplied class to the focusable control. */
+  className?: string | undefined
+  popupClassName?: string | undefined
   inputId: string
   name: string
   value: FieldValue

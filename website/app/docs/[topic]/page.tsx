@@ -28,9 +28,17 @@ const guides: Record<string, readonly DocSection[]> = {
             <li>Add an email field and mark it required in Field properties.</li>
             <li>Add a select field for account type with Personal and Business options.</li>
             <li>Add a company field and set its visibility rule to show when the account type is Business.</li>
-            <li>Submit the live preview with each account type to see how the payload changes.</li>
+            <li>Select Test form in the playground. Submit once per account type and compare the payloads in Submitted values.</li>
           </ol>
           <Link className="fsk-button fsk-button--secondary" href="/playground/">Open the onboarding example</Link>
+        </>
+      ),
+    },
+    { id: "pointer-reordering", label: "Drag fields to reorder",
+      content: (
+        <>
+          <p>Grab a field by its reorder handle. The preview follows the grab point, and the insertion line shows where the field will land. Drop above or below a field, in the gap between sections, or in an empty section.</p>
+          <p>The canvas scrolls near the edge of a scrollable area. After a drop, affected rows settle into place and focus returns to the moved field’s handle. The drop animation respects your reduced-motion setting.</p>
         </>
       ),
     },
@@ -105,6 +113,7 @@ const guides: Record<string, readonly DocSection[]> = {
       content: (
         <>
           <p>Use <code>value</code> and <code>onChange</code> to connect the input. Forward <code>inputId</code>, <code>required</code>, <code>invalid</code>, and <code>errorId</code> so the renderer can label the input and link its errors.</p>
+          <p>Forward <code>className</code> to your focusable control. If the field has a popup, pass <code>popupClassName</code> to that popup. See the <Link href="/docs/controls/#class-slots">CSS class slots</Link>.</p>
           <p>Pass the same registry to the editor, renderer, and importer. The registry key becomes the saved field type.</p>
         </>
       ),
@@ -112,6 +121,18 @@ const guides: Record<string, readonly DocSection[]> = {
   ],
   controls: controlsSections,
   api: apiSections,
+  changelog: [
+    {
+      id: "version-0-2-0", label: "Version 0.2.0",
+      content: (
+        <ul className="release-list">
+          <li><strong>Custom styling.</strong> Apply your own classes to the editor, renderer, inputs, and popups. <Link href="/docs/controls/#class-slots">View the class slots</Link>.</li>
+          <li><strong>Drag and drop.</strong> Fields keep their grab point while moving, accept drops between sections, and animate into place when motion is enabled. <Link href="/docs/editor/#pointer-reordering">Read the reordering guide</Link>.</li>
+          <li><strong>Playground.</strong> Test a form in a wide or phone-sized preview, try custom styles, and inspect answers or the saved JSON. <Link href="/playground/">Open playground</Link>.</li>
+        </ul>
+      ),
+    },
+  ],
 }
 
 export const dynamicParams = false

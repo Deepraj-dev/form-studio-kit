@@ -53,7 +53,10 @@ const modules: readonly Module[] = [
       { name: "FormEditor", signature: "<FormEditor document={document} onChange={setDocument} />", description: "Renders the palette, canvas, properties, and live preview. Supply a custom registry or receive preview answers through onPreviewSubmit." },
       { name: "createFormDocument", signature: "createFormDocument(title?): FormDocument", description: "Creates an empty, current-version form with a stable ID." },
     ],
-    types: [{ name: "FormEditorProps", description: "The current document, onChange callback, optional registry, and optional onPreviewSubmit callback." }],
+    types: [
+      { name: "FormEditorProps", description: "The document, callbacks, registry, class hooks, and optional embedded preview." },
+      { name: "FormEditorClassNames", description: "CSS class hooks for the workspace, panels, palette buttons, canvas rows, reorder handles, and drag preview." },
+    ],
   },
   {
     id: "api-renderer", label: "Renderer", path: "form-studio-kit/renderer", icon: PanelTop, guide: "/docs/renderer/",
@@ -64,7 +67,8 @@ const modules: readonly Module[] = [
       { name: "builtInFields", description: "Registry containing text, email, number, select, checkbox, and date fields." },
     ],
     types: [
-      { name: "FormRendererProps", description: "The form document, onSubmit handler, optional registry, and optional submit label." },
+      { name: "FormRendererProps", description: "The document, onSubmit handler, optional registry, optional submit label, and CSS class hooks." },
+      { name: "FormRendererClassNames", description: "CSS class hooks for titles, sections, field wrappers, labels, controls, popups, errors, and the submit button." },
       { name: "SubmittedValues", description: "The validated answers keyed by field submission name. Hidden fields are omitted." },
     ],
   },
