@@ -249,12 +249,12 @@ Open `http://localhost:3000/` for local development. The production build export
 
 After installing Playwright Chromium, run `npm run site:check -- --browser` to exercise navigation, form submission, JSON round-tripping, and the legacy migration in the static export.
 
+### Deploy the website to GitHub Pages
+
+In the repository's **Settings → Pages**, set **Build and deployment → Source** to **GitHub Actions**. This is a one-time repository setting. Push the workflow to `main` after setting the source. The workflow rebuilds and checks the static export before each deployment. To retry a deployment without a new commit, open **Actions → Deploy website to GitHub Pages**, select `main`, and click **Run workflow**.
+
+The GitHub Pages environment links to the deployed site. For this repository, the URL is `https://deepraj-dev.github.io/form-studio-kit/`.
+
 ## License
 
 [MIT](LICENSE)
-
-### Deploy the website to GitHub Pages
-
-In the repository's **Settings → Pages**, set **Build and deployment → Source** to **GitHub Actions**. Once the workflow is on `main`, open **Actions → Deploy website to GitHub Pages**, select `main`, and click **Run workflow**. The workflow builds and checks the static export before deploying it. Publishing runs only when manually started.
-
-The GitHub Pages environment links to the deployed site. For this repository, the URL is `https://deepraj-dev.github.io/form-studio-kit/`.
