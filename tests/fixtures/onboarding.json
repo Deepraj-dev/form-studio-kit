@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "onboarding",
+  "title": "Team onboarding",
+  "fields": [
+    {
+      "id": "team-size",
+      "type": "rating",
+      "name": "teamSize",
+      "label": "How large is your team?",
+      "config": {
+        "max": 10,
+        "hint": "Choose a value from 1 to 10"
+      }
+    }
+  ]
+}
