@@ -34,6 +34,14 @@ const guides: Record<string, readonly DocSection[]> = {
         </>
       ),
     },
+    { id: "more-fields-and-rules", label: "Choice fields and comparisons",
+      content: (
+        <>
+          <p>The palette includes Textarea, Radio group, and Multi-select. Edit the options and defaults in Field properties. Multi-select answers are arrays of option values. A visibility rule can check whether the array includes a particular option.</p>
+          <p>Under <strong>Compare answers</strong>, choose another field and use <strong>Must match</strong> for rules like confirming an email address. For date or number fields, compare with a field of the same kind to require a later date or greater number. Add an optional error message for the person filling out the form.</p>
+        </>
+      ),
+    },
     { id: "pointer-reordering", label: "Drag fields to reorder",
       content: (
         <>
@@ -66,6 +74,47 @@ const guides: Record<string, readonly DocSection[]> = {
           <p><code>onSubmit</code> receives an object keyed by each field’s <code>name</code>. For the onboarding example, a business submission can include <code>companyName</code>. Hidden fields are excluded from validation and the payload.</p>
           <SyntaxCode code={JSON.stringify({ accountType: "business", companyName: "Acme Studio" }, null, 2)} label="Example submission" lang="json" />
           <p>Send the payload to your API or handle it in the host app. The renderer displays client-side validation errors and focuses the first invalid control on submission.</p>
+        </>
+      ),
+    },
+    { id: "drafts", label: "Prefill and restore drafts",
+      content: (
+        <>
+          <p>Pass a draft through <code>initialValues</code>, keyed by each field’s submission name. Missing entries use field defaults. The renderer reads initial answers on mount, and a reset uses the current initial values. Use a React key to replace the active draft while keeping the same form document.</p>
+          <p><code>onValuesChange</code> sends a draft snapshot after edits or a reset. Save it using your app’s storage. It includes answers to temporarily hidden fields so users can recover them later. The submit handler receives visible answers only.</p>
+          <SyntaxCode code={`<FormRenderer
+  key={draftRevision}
+  document={document}
+  initialValues={savedDraft}
+  onValuesChange={saveDraft}
+  resetLabel="Reset answers"
+  onSubmit={submitApplication}
+/>`} label="ResumeApplication.tsx" />
+        </>
+      ),
+    },
+    { id: "steps", label: "Turn sections into steps",
+      content: <p>Set <code>layout="steps"</code> to render unsectioned fields first and then each nonempty visible section. <strong>Next</strong> validates the current step. Final submission validates all visible answers and returns the user to an earlier step when it contains an error.</p>,
+    },
+    { id: "async", label: "Handle async submission",
+      content: (
+        <>
+          <p>Return a promise from <code>onSubmit</code> to show a pending state and prevent duplicate submissions. Return <code>fieldErrors</code> keyed by submission name, or <code>formError</code> for a general message. A rejected promise keeps the answers and offers a retry.</p>
+          <p>Declare <code>(values, context)</code> if your handler needs <code>context.signal</code>. Route changes that unmount the form and resets abort that signal and discard late results.</p>
+          <SyntaxCode code={`<FormRenderer
+  document={document}
+  layout="steps"
+  onSubmit={async (values, { signal }) => {
+    const response = await fetch("/api/applications", {
+      method: "POST",
+      signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(values),
+    })
+    if (response.status === 422) return await response.json()
+    if (!response.ok) return { formError: "Could not save your application." }
+  }}
+/>`} label="SubmitApplication.tsx" />
         </>
       ),
     },
@@ -122,6 +171,14 @@ const guides: Record<string, readonly DocSection[]> = {
   controls: controlsSections,
   api: apiSections,
   changelog: [
+    {
+      id: "version-0-3-0", label: "Version 0.3.0",
+      content: <ul className="release-list">
+        <li><Link href="/docs/renderer/#drafts">Prefill, save, and restore answer drafts</Link>.</li>
+        <li><Link href="/docs/renderer/#async">Async submission with server field errors</Link> and <Link href="/docs/renderer/#steps">optional step navigation</Link>.</li>
+        <li><Link href="/docs/editor/#more-fields-and-rules">Textarea, radio groups, multi-select, and comparisons between answers</Link>.</li>
+      </ul>,
+    },
     {
       id: "version-0-2-0", label: "Version 0.2.0",
       content: (

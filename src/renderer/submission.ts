@@ -11,7 +11,7 @@ export interface FieldDraft {
   value: FieldValue
 }
 
-interface ResolvedField {
+export interface ResolvedField {
   field: FormField
   definition: FieldDefinition<JsonObject>
   value: FieldValue
@@ -50,12 +50,24 @@ export function resolveVisibleGroups(
   return groups.map(group => ({ ...group, fields: group.fields.filter(({ field }) => visible.has(field.id)) }))
 }
 
+function isEmpty(value: FieldValue): boolean {
+  return value === null || (typeof value === "string" && !value.trim())
+    || (Array.isArray(value) && value.length === 0)
+}
+
+function matchesValue(left: FieldValue, right: FieldValue) {
+  if (Array.isArray(left) && Array.isArray(right)) {
+    const values = new Set(right)
+    return left.length === right.length && left.every(value => values.has(value))
+  }
+  return left === right
+}
+
 export function validateFields(fields: readonly ResolvedField[]): Map<string, string> {
   const errors = new Map<string, string>()
 
   for (const { field, definition, value } of fields) {
-    const empty = value === null || value === false || (typeof value === "string" && !value.trim())
-    if (field.required && empty) {
+    if (field.required && (value === false || isEmpty(value))) {
       errors.set(field.id, `${field.label} is required.`)
       continue
     }
@@ -68,7 +80,29 @@ export function validateFields(fields: readonly ResolvedField[]): Map<string, st
     }
   }
 
+  const byId = new Map(fields.map(field => [field.field.id, field]))
+  const invalid = new Set(errors.keys())
+  for (const { field, value } of fields) {
+    const rule = field.validateWith
+    if (!rule || invalid.has(field.id) || isEmpty(value)) continue
+    const source = byId.get(rule.fieldId)
+    if (!source || invalid.has(source.field.id) || isEmpty(source.value)) continue
+
+    const matches = rule.operator === "equals" ? matchesValue(value, source.value)
+      : typeof value === "number" && typeof source.value === "number" ? value > source.value
+        : typeof value === "string" && typeof source.value === "string" && value > source.value
+    if (!matches) {
+      errors.set(field.id, rule.message ?? (rule.operator === "equals"
+        ? `${field.label} must match ${source.field.label}.`
+        : `${field.label} must be after ${source.field.label}.`))
+    }
+  }
+
   return errors
+}
+
+export function submissionValues(fields: readonly ResolvedField[]): SubmittedValues {
+  return Object.fromEntries(fields.map(({ field, value }) => [field.name, Array.isArray(value) ? [...value] : value]))
 }
 
 export function submitFields(
@@ -78,6 +112,6 @@ export function submitFields(
   const firstInvalid = validateFields(fields).keys().next()
   if (!firstInvalid.done) return firstInvalid.value
 
-  onSubmit(Object.fromEntries(fields.map(({ field, value }) => [field.name, value])))
+  onSubmit(submissionValues(fields))
   return undefined
 }

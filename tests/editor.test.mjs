@@ -14,7 +14,7 @@ test("makes all built-in fields addable with schema-valid initial configuration"
   assert.deepEqual(initial.fields, [])
 
   const palette = getPalette(builtInFields)
-  assert.deepEqual(palette.map(item => item.type), ["text", "email", "number", "select", "checkbox", "date"])
+  assert.deepEqual(palette.map(item => item.type), ["text", "email", "number", "select", "checkbox", "date", "textarea", "radio", "multiSelect"])
   const built = palette.reduce((document, item) => (
     addField(document, item.type, item.label, item.config).document
   ), initial)

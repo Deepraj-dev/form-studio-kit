@@ -4,6 +4,7 @@ import { z } from "zod"
 import { FORM_SCHEMA_VERSION, createFieldRegistry, defineField, parseFormDocument } from "form-studio-kit"
 import { Input } from "form-studio-kit/controls"
 import { builtInFields } from "form-studio-kit/renderer"
+import application from "../../../tests/fixtures/application-workflow.json"
 import conditional from "../../../tests/fixtures/conditional-onboarding.json"
 import builtIns from "../../../tests/fixtures/team-onboarding.json"
 import legacy from "../../../tests/fixtures/legacy-onboarding-v0.json"
@@ -38,8 +39,16 @@ export const initialDocument = loadExample(conditional)
 export const legacyJson = JSON.stringify(legacy, null, 2)
 
 export const examples = [
+  {
+    value: "application", label: "Application workflow", document: loadExample(application),
+    hint: "Try a prefilled, multi-step form. Save a draft, restore it, and submit to see a simulated server response.",
+  },
   { value: "onboarding", label: "Team onboarding", document: initialDocument, hint: "Choose Business in the preview to reveal Company name." },
-  { value: "built-ins", label: "All built-in fields", document: loadExample({ ...builtIns, title: "All built-in fields" }), hint: "Try email validation, checkbox defaults, and the date picker." },
+  { value: "built-ins", label: "All built-in fields", document: loadExample({
+      ...builtIns, title: "All built-in fields",
+      fields: [...builtIns.fields, ...application.fields.filter(field => ["textarea", "radio", "multiSelect"].includes(field.type))
+        .map(({ sectionId, showWhen, ...field }) => ({ ...field, id: `extra-${field.id}`, name: `example_${field.name}` }))],
+    }), hint: "Try email validation, checkbox defaults, and the date picker." },
   {
     value: "custom", label: "Custom rating field",
     document: loadExample({

@@ -12,7 +12,7 @@ Use matching versions of React and React DOM (18 or 19) and an ES module-aware b
 npm install form-studio-kit
 ```
 
-To try a local release tarball, run `npm install ./form-studio-kit-0.2.0.tgz` in your React app. Add `zod@^4` as a direct dependency when defining custom schemas.
+To try a local release tarball, run `npm install ./form-studio-kit-0.3.0.tgz` in your React app. Add `zod@^4` as a direct dependency when defining custom schemas.
 
 | Entry point | Use |
 | --- | --- |
@@ -22,6 +22,18 @@ To try a local release tarball, run `npm install ./form-studio-kit-0.2.0.tgz` in
 | `form-studio-kit/editor/styles.css` | Editor and shared control styles |
 | `form-studio-kit/renderer/styles.css` | Standalone renderer and shared control styles |
 | `form-studio-kit/controls` | Reusable Button, Input, Textarea, Checkbox, Dropdown, and DateInput |
+
+## What's new in 0.3.0
+
+- Prefill answers with `initialValues`, capture drafts with `onValuesChange`, and show an optional reset button with `resetLabel`. Drafts retain hidden answers so people can resume their form. Submissions include visible answers only.
+- Return a promise from `onSubmit` to show a pending state and prevent duplicate submissions. Return `{ fieldErrors: { email: "This address is already registered" } }` or a `formError` to show an actionable error. A handler declared as `(values, context)` also receives an abort signal.
+- Set `layout="steps"` to turn visible sections into steps. The renderer validates the current step before advancing and validates all visible answers on the final submit.
+- Add textarea, radio groups, and multi-select directly from the palette. Multi-select answers are arrays of option strings. Visibility rules can check whether an option is included.
+- Set a `validateWith` comparison in Field properties. Match two answers or require one date or number to follow another. Rules skip hidden sources and run once both values are valid.
+
+Saved v0 and v1 forms still import. New forms use schema version 1. Earlier package versions cannot interpret the new field types or rule options.
+
+[Try the Application workflow](https://deepraj-dev.github.io/form-studio-kit/playground/) · [Renderer guide](https://deepraj-dev.github.io/form-studio-kit/docs/renderer/)
 
 ## What's new in 0.2.0
 
@@ -135,7 +147,7 @@ Export a validated document. Import JSON text with the same registry used to edi
 
 ## Render a saved form
 
-Parse the decoded JSON with the registry you plan to render with. The standalone entry point includes text, email, number, select, checkbox, and date fields.
+Parse the decoded JSON with the registry you plan to render with. The standalone entry point includes text, email, number, select, checkbox, date, textarea, radio, and multi-select fields.
 
 ```tsx
 import { parseFormDocument } from "form-studio-kit"
@@ -160,7 +172,7 @@ Set `required: true` on a saved field to require an answer. The renderer focuses
 
 The renderer stylesheet includes the custom dropdown and calendar. The editor stylesheet already includes these styles. Set CSS properties such as `--fsk-accent`, `--fsk-line`, `--fsk-surface`, and `--fsk-radius` on your app's document root to theme both inline controls and floating panels.
 
-Each built-in field accepts an optional `config.defaultValue`. The callback receives values keyed by field name. Text and email produce strings, number produces a number or `null`, select produces an option string or `null`, checkbox produces a boolean, and date produces a `YYYY-MM-DD` string or `null`. Empty text and email produce `""`. The host app handles saving the submitted values.
+Each built-in field accepts an optional `config.defaultValue`. The callback receives values keyed by field name. Text, email, and textarea produce strings, including `""` for empty answers. Number produces a number or `null`. Select and radio produce an option string or `null`. Checkbox produces a boolean, date produces a `YYYY-MM-DD` string or `null`, and multi-select produces an array of option strings, including `[]` for an empty answer. The host app handles saving the submitted values.
 
 ## Register a custom field
 
@@ -270,7 +282,7 @@ Editing benchmarks ran on an Apple M4 with Node 24.21.0. Each case used 40 warmu
 
 ```sh
 npm pack
-npm run test:integration -- --tarball ./form-studio-kit-0.2.0.tgz
+npm run test:integration -- --tarball ./form-studio-kit-0.3.0.tgz
 ```
 
 The check installs the exact archive into a clean React app. It verifies the public exports, editor stylesheet, and TypeScript declarations with NodeNext and Bundler resolution, then renders both entry points.

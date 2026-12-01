@@ -1,5 +1,6 @@
-import { Checkbox, DateInput, Dropdown, Input } from "../controls/index.js"
+import { Checkbox, DateInput, Dropdown, Input, Textarea } from "../controls/index.js"
 import { z } from "zod"
+import { useId } from "react"
 import { createFieldRegistry, defineField } from "../registry.js"
 import type { FieldComponentProps, FieldValue, JsonObject } from "../registry.js"
 
@@ -9,6 +10,7 @@ function inputAttributes(props: FieldComponentProps<JsonObject>) {
     className: props.className,
     name: props.name,
     required: props.required,
+    disabled: props.disabled,
     "aria-invalid": props.invalid || undefined,
     "aria-describedby": props.errorId,
   }
@@ -92,26 +94,50 @@ const number = defineField({
   validate: validateNumber,
 })
 
+const textarea = defineField({
+  label: "Textarea",
+  configSchema: textConfig.extend({ rows: z.number().int().min(2).max(40).optional() }),
+  component: props => (
+    <Textarea {...inputAttributes(props)} placeholder={props.config.placeholder} rows={props.config.rows ?? 4}
+      value={typeof props.value === "string" ? props.value : ""}
+      onChange={event => props.onChange(event.currentTarget.value)} />
+  ),
+  editableProperties: {
+    placeholder: { label: "Placeholder", control: "text" },
+    defaultValue: { label: "Default value", control: "text" },
+    rows: { label: "Rows", control: "number" },
+  },
+  getDefaultValue: config => config.defaultValue ?? "",
+  validate: value => typeof value === "string" ? undefined : "Enter text.",
+})
+
+const choiceConfig = z.strictObject({
+  options: z.array(z.strictObject({
+    label: z.string().trim().min(1),
+    value: z.string().refine(value => value.trim().length > 0, "Expected a non-blank option value"),
+  })).min(1),
+})
+
+const initialChoices = {
+  options: [
+    { label: "Option 1", value: "option-1" },
+    { label: "Option 2", value: "option-2" },
+  ],
+}
+
+const uniqueOptions = ({ options }: z.infer<typeof choiceConfig>) =>
+  new Set(options.map(option => option.value)).size === options.length
+
+const singleChoiceConfig = choiceConfig.extend({ defaultValue: z.string().optional() })
+  .refine(uniqueOptions, { path: ["options"], message: "Option values must be unique" })
+  .refine(({ options, defaultValue }) => defaultValue === undefined || options.some(option => option.value === defaultValue), {
+    path: ["defaultValue"], message: "Default value must match an option",
+  })
+
 const select = defineField({
   label: "Select",
-  initialConfig: {
-    options: [
-      { label: "Option 1", value: "option-1" },
-      { label: "Option 2", value: "option-2" },
-    ],
-  },
-  configSchema: z.strictObject({
-    options: z.array(z.strictObject({
-      label: z.string().trim().min(1),
-      value: z.string().refine(value => value.trim().length > 0, "Expected a non-blank option value"),
-    })).min(1),
-    defaultValue: z.string().optional(),
-  }).refine(({ options }) => new Set(options.map(option => option.value)).size === options.length, {
-    path: ["options"], message: "Option values must be unique",
-  }).refine(({ options, defaultValue }) => defaultValue === undefined
-    || options.some(option => option.value === defaultValue), {
-    path: ["defaultValue"], message: "Default value must match an option",
-  }),
+  initialConfig: initialChoices,
+  configSchema: singleChoiceConfig,
   component: props => (
     <Dropdown {...inputAttributes(props)} menuClassName={props.popupClassName} value={typeof props.value === "string" ? props.value : ""}
       options={[{ value: "", label: "Choose an option" }, ...props.config.options]}
@@ -124,6 +150,78 @@ const select = defineField({
   getDefaultValue: config => config.defaultValue ?? null,
   validate: (value, config) => value === null || config.options.some(option => option.value === value)
     ? undefined : "Choose an available option.",
+})
+
+function ChoiceGroup(props: FieldComponentProps<z.infer<typeof choiceConfig>> & { multiple?: boolean }) {
+  const groupId = useId()
+  const checkedValues = Array.isArray(props.value) ? props.value : []
+  return (
+    <div role={props.multiple ? "group" : "radiogroup"} className="fsk-choice-group" aria-labelledby={props.labelId}
+      aria-required={props.multiple ? undefined : props.required || undefined}
+      aria-describedby={props.errorId} aria-invalid={props.invalid || undefined}>
+      {props.config.options.map((option, index) => {
+        const id = index === 0 ? props.inputId : `${groupId}-option-${index}`
+        const InputControl = props.multiple ? Checkbox : Input
+        return (
+          <label key={option.value} htmlFor={id}>
+            <InputControl id={id} name={props.name} type={props.multiple ? "checkbox" : "radio"} className={props.className}
+              value={option.value} disabled={props.disabled} aria-describedby={props.errorId}
+              checked={props.multiple ? checkedValues.includes(option.value) : props.value === option.value}
+              onChange={event => {
+                if (!props.multiple) {
+                  if (event.currentTarget.checked) props.onChange(option.value)
+                  return
+                }
+                const selected = new Set(checkedValues)
+                if (event.currentTarget.checked) selected.add(option.value)
+                else selected.delete(option.value)
+                props.onChange(props.config.options.map(item => item.value).filter(value => selected.has(value)))
+              }} />
+            {option.label}
+          </label>
+        )
+      })}
+    </div>
+  )
+}
+
+const radio = defineField({
+  label: "Radio group",
+  initialConfig: initialChoices,
+  configSchema: singleChoiceConfig,
+  inputGroup: true,
+  component: ChoiceGroup,
+  editableProperties: {
+    options: { label: "Options", control: "options" },
+    defaultValue: { label: "Default option value", control: "text" },
+  },
+  getDefaultValue: config => config.defaultValue ?? null,
+  validate: (value, config) => value === null || config.options.some(option => option.value === value)
+    ? undefined : "Choose an available option.",
+})
+
+function validSelections(options: z.infer<typeof choiceConfig>["options"], values: readonly unknown[]) {
+  const available = new Set(options.map(option => option.value))
+  return new Set(values).size === values.length && Array.from(values).every(value => typeof value === "string" && available.has(value))
+}
+
+const multiSelect = defineField({
+  label: "Multi-select",
+  initialConfig: initialChoices,
+  configSchema: choiceConfig.extend({ defaultValue: z.array(z.string()).optional() })
+    .refine(uniqueOptions, { path: ["options"], message: "Option values must be unique" })
+    .refine(({ options, defaultValue }) => !defaultValue || validSelections(options, defaultValue), {
+      path: ["defaultValue"], message: "Default selections must be unique available options",
+    }),
+  inputGroup: true,
+  component: props => <ChoiceGroup {...props} multiple />,
+  editableProperties: {
+    options: { label: "Options", control: "options" },
+    defaultValue: { label: "Default selections", control: "selections" },
+  },
+  getDefaultValue: config => config.defaultValue ?? [],
+  validate: (value, config) => Array.isArray(value) && validSelections(config.options, value)
+    ? undefined : "Choose available options.",
 })
 
 const checkbox = defineField({
@@ -151,4 +249,4 @@ const date = defineField({
     ? undefined : "Enter a valid date.",
 })
 
-export const builtInFields = createFieldRegistry({ text, email, number, select, checkbox, date })
+export const builtInFields = createFieldRegistry({ text, email, number, select, checkbox, date, textarea, radio, multiSelect })

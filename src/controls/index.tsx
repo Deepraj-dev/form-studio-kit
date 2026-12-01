@@ -41,7 +41,7 @@ export interface DropdownProps {
   id?: string
   name?: string
   required?: boolean | undefined
-  disabled?: boolean
+  disabled?: boolean | undefined
   "aria-label"?: string
   "aria-describedby"?: string | undefined
   "aria-invalid"?: InputProps["aria-invalid"]

@@ -1,14 +1,15 @@
 import { Dropdown, Input } from "../controls/index.js"
 import type { FormField, VisibilityRule } from "../document.js"
-import type { FieldValue } from "../registry.js"
 import { blockedVisibilitySources } from "../visibility.js"
 import { readOptions } from "./options.js"
 
 const emptyValues = { string: "", number: 0, boolean: true, empty: null }
 
-function initialValue(field: FormField): FieldValue {
+function initialValue(field: FormField): VisibilityRule["value"] {
   switch (field.type) {
-    case "select": return readOptions(field.config.options)[0]?.value ?? null
+    case "select":
+    case "radio": return readOptions(field.config.options)[0]?.value ?? null
+    case "multiSelect": return readOptions(field.config.options)[0]?.value ?? ""
     case "checkbox": return true
     case "number": return 0
     case "date": return null
@@ -18,12 +19,13 @@ function initialValue(field: FormField): FieldValue {
 
 function AnswerValue({ field, value, onChange }: {
   field: FormField
-  value: FieldValue
-  onChange: (value: FieldValue, continuous?: boolean) => void
+  value: VisibilityRule["value"]
+  onChange: (value: VisibilityRule["value"], continuous?: boolean) => void
 }) {
-  const options = field.type === "select" ? readOptions(field.config.options) : []
+  const multiple = field.type === "multiSelect"
+  const options = field.type === "select" || field.type === "radio" || multiple ? readOptions(field.config.options) : []
   if (options.length > 0) {
-    const choices: { label: string; value: FieldValue }[] = [{ label: "No selection", value: null }, ...options]
+    const choices: { label: string; value: VisibilityRule["value"] }[] = multiple ? [...options] : [{ label: "No selection", value: null }, ...options]
     if (!choices.some(choice => choice.value === value)) {
       choices.push({ label: `Current value (${JSON.stringify(value)})`, value })
     }
@@ -98,7 +100,7 @@ export function VisibilityProperties({ fields, field, onChange }: {
           ...sources.map(item => ({ value: item.id, label: `${item.label} (${item.name})` })),
         ]} onValueChange={value => {
           const selected = sources.find(item => item.id === value)
-          onChange(selected ? { fieldId: selected.id, operator: "equals", value: initialValue(selected) } : undefined)
+          onChange(selected ? { fieldId: selected.id, operator: selected.type === "multiSelect" ? "includes" : "equals", value: initialValue(selected) } : undefined)
         }} />
       </label>
       {rule && source && (
@@ -106,8 +108,10 @@ export function VisibilityProperties({ fields, field, onChange }: {
           <label>
             Condition
             <Dropdown value={rule.operator}
-              options={[{ value: "equals", label: "Equals" }, { value: "notEquals", label: "Does not equal" }]}
-              onValueChange={value => onChange({ ...rule, operator: value === "notEquals" ? "notEquals" : "equals" })} />
+              options={source.type === "multiSelect"
+                ? [{ value: "includes", label: "Includes" }, { value: "notIncludes", label: "Does not include" }]
+                : [{ value: "equals", label: "Equals" }, { value: "notEquals", label: "Does not equal" }]}
+              onValueChange={value => onChange({ ...rule, operator: value as VisibilityRule["operator"] })} />
           </label>
           <AnswerValue field={source} value={rule.value}
             onChange={(value, continuous) => onChange({ ...rule, value }, continuous)} />

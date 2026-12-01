@@ -7,6 +7,7 @@ import { updateField } from "./document-edits.js"
 import type { EditorChange } from "./history.js"
 import { readOptions } from "./options.js"
 import type { SelectOption } from "./options.js"
+import { ComparisonProperties } from "./ComparisonProperties.js"
 import { VisibilityProperties } from "./VisibilityProperties.js"
 
 interface FieldPropertiesProps {
@@ -124,6 +125,28 @@ export function FieldProperties({ document, field, registry, onChange, revision,
           return <OptionProperties key={key} label={property.label} value={value}
             onChange={(next, cell) => editConfig(key, next, cell === undefined ? undefined : `${group}:${cell}`)} />
         }
+        if (property.control === "selections") {
+          const selected = Array.isArray(value) ? value : []
+          const options = readOptions(draft.config.options)
+          const valid = selected.filter(item => options.some(option => option.value === item))
+          return (
+            <fieldset key={key} aria-describedby={invalid ? errorId : undefined}>
+              <legend>{property.label}</legend>
+              {options.map((option, index) => (
+                <label className="fsk-editor__toggle" key={index}>
+                  <Checkbox checked={selected.includes(option.value)} aria-invalid={invalid}
+                    onChange={event => editConfig(key, event.currentTarget.checked
+                      ? [...selected, option.value] : selected.filter(item => item !== option.value))} />
+                  {option.label}
+                </label>
+              ))}
+              {valid.length !== selected.length &&
+                <Button onClick={() => editConfig(key, valid)}>
+                  Remove unavailable defaults
+                </Button>}
+            </fieldset>
+          )
+        }
         if (property.control === "checkbox") {
           return (
             <label className="fsk-editor__toggle" key={key}>
@@ -172,6 +195,12 @@ export function FieldProperties({ document, field, registry, onChange, revision,
         if (rule) next.showWhen = rule
         else delete next.showWhen
         edit(next, continuous ? `visibility:${field.id}:value` : undefined)
+      }} />
+      <ComparisonProperties fields={document.fields} field={draft} onChange={(rule, continuous) => {
+        const next = { ...draft }
+        if (rule) next.validateWith = rule
+        else delete next.validateWith
+        edit(next, continuous ? `comparison:${field.id}:message` : undefined)
       }} />
       {current && errorId && (
         <div id={errorId} role="alert" className="fsk-editor__errors">

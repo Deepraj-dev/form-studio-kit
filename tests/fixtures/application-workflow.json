@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "application-workflow",
+  "title": "Team application",
+  "sections": [
+    { "id": "team", "title": "Your team" },
+    { "id": "schedule", "title": "Schedule" }
+  ],
+  "fields": [
+    { "id": "organization", "name": "organization", "label": "Organization", "type": "text", "sectionId": "team", "required": true, "config": {} },
+    {
+      "id": "team-size", "name": "teamSize", "label": "Team size", "type": "radio", "sectionId": "team",
+      "config": { "defaultValue": "small", "options": [{ "label": "1–10", "value": "small" }, { "label": "11 or more", "value": "large" }] }
+    },
+    {
+      "id": "interests", "name": "interests", "label": "Interests", "type": "multiSelect", "sectionId": "team",
+      "config": { "options": [{ "label": "Integration", "value": "integration" }, { "label": "Custom design", "value": "styling" }] }
+    },
+    { "id": "start", "name": "startsOn", "label": "Start date", "type": "date", "sectionId": "schedule", "required": true, "config": {} },
+    {
+      "id": "end", "name": "endsOn", "label": "End date", "type": "date", "sectionId": "schedule", "required": true,
+      "validateWith": { "fieldId": "start", "operator": "after" }, "config": {}
+    },
+    {
+      "id": "notes", "name": "notes", "label": "Integration notes", "type": "textarea", "sectionId": "schedule",
+      "showWhen": { "fieldId": "interests", "operator": "includes", "value": "integration" }, "config": { "rows": 3 }
+    }
+  ]
+}

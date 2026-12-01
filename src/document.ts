@@ -49,8 +49,16 @@ const configSchema = z.custom<JsonObject>(isJsonObject, "Expected a JSON configu
 
 const visibilityRuleSchema = z.strictObject({
   fieldId: stableId,
-  operator: z.enum(["equals", "notEquals"]),
+  operator: z.enum(["equals", "notEquals", "includes", "notIncludes"]),
   value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
+}).refine(rule => (rule.operator !== "includes" && rule.operator !== "notIncludes") || typeof rule.value === "string", {
+  path: ["value"], message: "Selection rules require a text option value",
+})
+
+const comparisonRuleSchema = z.strictObject({
+  fieldId: stableId,
+  operator: z.enum(["equals", "after"]),
+  message: nonBlank.optional(),
 })
 
 const fieldSchema = z.strictObject({
@@ -61,6 +69,7 @@ const fieldSchema = z.strictObject({
   required: z.boolean().optional(),
   sectionId: stableId.optional(),
   showWhen: visibilityRuleSchema.optional(),
+  validateWith: comparisonRuleSchema.optional(),
   config: configSchema,
 })
 
@@ -102,6 +111,7 @@ export type FormField<Registry extends FieldRegistry = FieldRegistry> = {
 
 export type FormSection = z.infer<typeof sectionSchema>
 export type VisibilityRule = z.infer<typeof visibilityRuleSchema>
+export type ComparisonRule = z.infer<typeof comparisonRuleSchema>
 
 interface FormDocumentHeader {
   schemaVersion: typeof FORM_SCHEMA_VERSION
@@ -152,7 +162,7 @@ export function parseFormDocument<Registry extends FieldRegistry>(
   const ids = new Set([result.data.id])
   const sectionIds = new Set<string>()
   const fieldNames = new Set<string>()
-  const fieldIds = new Set(result.data.fields.map(field => field.id))
+  const fieldsById = new Map(result.data.fields.map(field => [field.id, field]))
   const cyclicFields = cyclicVisibilityFields(result.data.fields)
   const fields: FormField<Registry>[] = []
 
@@ -180,10 +190,23 @@ export function parseFormDocument<Registry extends FieldRegistry>(
       const rulePath = [...path, "showWhen", "fieldId"]
       if (sourceId === field.id) {
         issues.push({ path: rulePath, message: "A field cannot depend on itself" })
-      } else if (!fieldIds.has(sourceId)) {
+      } else if (!fieldsById.has(sourceId)) {
         issues.push({ path: rulePath, message: `Unknown visibility source field "${sourceId}"` })
       } else if (cyclicFields.has(field.id)) {
         issues.push({ path: rulePath, message: "Visibility rules cannot form a cycle" })
+      }
+    }
+
+    if (field.validateWith) {
+      const rule = field.validateWith
+      const source = fieldsById.get(rule.fieldId)
+      const rulePath = [...path, "validateWith", "fieldId"]
+      if (rule.fieldId === field.id) {
+        issues.push({ path: rulePath, message: "A field cannot validate against itself" })
+      } else if (!source) {
+        issues.push({ path: rulePath, message: `Unknown validation source field "${rule.fieldId}"` })
+      } else if (rule.operator === "after" && (source.type !== field.type || (field.type !== "date" && field.type !== "number"))) {
+        issues.push({ path: [...path, "validateWith", "operator"], message: "After requires two date fields or two number fields" })
       }
     }
 

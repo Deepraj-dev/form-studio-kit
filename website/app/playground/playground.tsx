@@ -12,6 +12,7 @@ import { createFormDocument, FormEditor } from "form-studio-kit/editor"
 import { FormRenderer } from "form-studio-kit/renderer"
 import type { SubmittedValues } from "form-studio-kit/renderer"
 import { Button, Dropdown, Textarea } from "form-studio-kit/controls"
+import { ApplicationPreview } from "./application-preview"
 import { examples, initialDocument, legacyJson, playgroundRegistry } from "./examples"
 
 type Feedback = { message: string; issues?: DocumentIssue[] }
@@ -42,6 +43,7 @@ export function Playground() {
   const jsonId = useId()
   const reducedMotion = useReducedMotion()
   const currentExample = examples.find(example => example.document.id === document.id)
+  const PreviewRenderer = currentExample?.value === "application" ? ApplicationPreview : FormRenderer
   const exported = panel === "json" ? exportFormDocument(document) : ""
 
   function submit(values: SubmittedValues) {
@@ -225,7 +227,7 @@ export function Playground() {
           <div className="playground-preview-stage">
             <div className="workspace-renderer" data-width={previewWidth}>
               {document.fields.length > 0
-                ? <FormRenderer key={editorKey} className={appearance === "custom" ? "playground-branded-form" : "playground-default-form"}
+                ? <PreviewRenderer key={editorKey} className={appearance === "custom" ? "playground-branded-form" : "playground-default-form"}
                     classNames={appearance === "custom" ? { ...rendererClasses, popup: "playground-branded-popup" } : rendererClasses} document={document} registry={playgroundRegistry} onSubmit={submit} />
                 : <div className="workspace-empty"><p>Add a field in the editor to preview your form.</p>
                     <Button onClick={() => showPanel("editor")}>Back to editor</Button></div>}

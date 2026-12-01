@@ -71,6 +71,7 @@ export function duplicateField(document: FormDocument, id: string) {
     label: `${source.label} copy`,
     config: structuredClone(source.config),
     ...(source.showWhen ? { showWhen: { ...source.showWhen } } : {}),
+    ...(source.validateWith ? { validateWith: { ...source.validateWith } } : {}),
   }
   fields.splice(index + 1, 0, copy)
   return { document: { ...document, fields }, selectedId: copy.id }
@@ -82,9 +83,10 @@ export function deleteField(document: FormDocument, id: string) {
   if (index < 0) return undefined
 
   const fields = document.fields.filter(field => field.id !== id).map(field => {
-    if (field.showWhen?.fieldId !== id) return field
+    if (field.showWhen?.fieldId !== id && field.validateWith?.fieldId !== id) return field
     const remaining = { ...field }
-    delete remaining.showWhen
+    if (field.showWhen?.fieldId === id) delete remaining.showWhen
+    if (field.validateWith?.fieldId === id) delete remaining.validateWith
     return remaining
   })
   return { document: { ...document, fields }, selectedId: (visible[index + 1] ?? visible[index - 1])?.id }

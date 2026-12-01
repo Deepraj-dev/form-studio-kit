@@ -68,8 +68,12 @@ export function visibleFieldIds(
     if (value === undefined || (typeof value === "number" && !Number.isFinite(value))) continue
 
     for (const { id: dependentId, rule } of dependents.get(id) ?? []) {
-      const matches = value === rule.value
-      if (rule.operator === "equals" ? matches : !matches) visible.add(dependentId)
+      if (rule.operator === "includes" || rule.operator === "notIncludes") {
+        if (!Array.isArray(value) || typeof rule.value !== "string") continue
+        if (value.includes(rule.value) === (rule.operator === "includes")) visible.add(dependentId)
+      } else if ((value === rule.value) === (rule.operator === "equals")) {
+        visible.add(dependentId)
+      }
     }
   }
 

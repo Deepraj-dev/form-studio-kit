@@ -1,5 +1,6 @@
 export { FORM_SCHEMA_VERSION, createId, exportFormDocument, importFormDocument, parseFormDocument } from "./document.js"
 export type {
+  ComparisonRule,
   DocumentImportResult,
   DocumentIssue,
   DocumentParseResult,

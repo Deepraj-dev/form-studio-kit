@@ -4,7 +4,7 @@ import type { z } from "zod"
 export type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject
 // Optional schema properties may be absent. Present properties must pass JSON validation.
 export type JsonObject = { [key: string]: JsonValue | undefined }
-export type FieldValue = null | boolean | number | string
+export type FieldValue = null | boolean | number | string | readonly string[]
 
 export interface FieldComponentProps<Config extends JsonObject> {
   config: Readonly<Config>
@@ -12,6 +12,8 @@ export interface FieldComponentProps<Config extends JsonObject> {
   className?: string | undefined
   popupClassName?: string | undefined
   inputId: string
+  labelId?: string
+  disabled?: boolean
   name: string
   value: FieldValue
   onChange: (value: FieldValue) => void
@@ -27,6 +29,7 @@ type PropertyControl<Value> =
   : [Value] extends [string] ? "text" | "date"
   : [Value] extends [number] ? "number"
   : [Value] extends [boolean] ? "checkbox"
+  : [Value] extends [string[]] ? "selections"
   : [Value] extends [Option[]]
     ? keyof Value[number] extends keyof Option ? "options" : never
   : never
@@ -42,6 +45,7 @@ export interface FieldDefinition<Config extends JsonObject> {
   label: string
   configSchema: z.ZodType<Config>
   component: ComponentType<FieldComponentProps<Config>>
+  inputGroup?: boolean
   editableProperties?: EditableProperties<Config>
   initialConfig?: Readonly<Config>
   getDefaultValue?: (config: Readonly<Config>) => FieldValue
@@ -61,10 +65,11 @@ type RegistryEntry = {
   readonly configSchema: z.ZodType<JsonObject>
   readonly component: JSXElementConstructor<never>
   readonly label: string
+  readonly inputGroup?: boolean
   readonly initialConfig?: Readonly<JsonObject>
   readonly editableProperties?: Readonly<Record<string, {
     label: string
-    control: "text" | "date" | "number" | "checkbox" | "options"
+    control: "text" | "date" | "number" | "checkbox" | "options" | "selections"
   } | undefined>>
   readonly getDefaultValue?: (config: never) => FieldValue
   readonly validate?: (value: FieldValue, config: never) => string | undefined

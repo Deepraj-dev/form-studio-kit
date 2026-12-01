@@ -177,3 +177,10 @@
   .fsk-checkbox { appearance: auto; }
   .fsk-checkbox::before { display: none; }
 }
+
+.fsk-field-label { font-weight: 650; }
+.fsk-choice-group { display: grid; gap: .35rem; }
+.fsk-choice-group label { display: flex; align-items: center; gap: .6rem; width: fit-content; min-height: 2rem; }
+.fsk-choice-group .fsk-input[type="radio"] { appearance: auto; accent-color: var(--fsk-accent, #204e9c); width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; padding: 0; }
+.fsk-form-progress { color: var(--fsk-muted, #4d5f76); font-size: .9rem; }
+.fsk-form-sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
