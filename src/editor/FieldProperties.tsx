@@ -3,12 +3,14 @@ import type { DocumentIssue, FormDocument, FormField } from "../document.js"
 import { getRegistryEntry } from "../registry.js"
 import type { FieldRegistry, JsonValue } from "../registry.js"
 import { updateField } from "./document-edits.js"
+import type { EditorChange } from "./history.js"
 
 interface FieldPropertiesProps {
   document: FormDocument
   field: FormField
   registry: FieldRegistry
-  onChange: (document: FormDocument) => void
+  onChange: EditorChange
+  revision: number
   onDuplicate: () => void
   onDelete: () => void
 }
@@ -17,6 +19,7 @@ interface PropertyEdit {
   source: FormField
   draft: FormField
   issues: DocumentIssue[]
+  revision: number
 }
 
 type Option = {
@@ -37,7 +40,7 @@ function readOptions(value: JsonValue | undefined): Option[] {
 function OptionProperties({ label, value, onChange }: {
   label: string
   value: JsonValue | undefined
-  onChange: (value: JsonValue) => void
+  onChange: (value: JsonValue, cell?: string) => void
 }) {
   const options = readOptions(value)
 
@@ -49,7 +52,7 @@ function OptionProperties({ label, value, onChange }: {
   }
 
   function edit(index: number, key: keyof Option, value: string) {
-    onChange(options.map((option, position) => position === index ? { ...option, [key]: value } : option))
+    onChange(options.map((option, position) => position === index ? { ...option, [key]: value } : option), `${index}:${key}`)
   }
 
   return (
@@ -75,27 +78,27 @@ function OptionProperties({ label, value, onChange }: {
   )
 }
 
-export function FieldProperties({ document, field, registry, onChange, onDuplicate, onDelete }: FieldPropertiesProps) {
+export function FieldProperties({ document, field, registry, onChange, revision, onDuplicate, onDelete }: FieldPropertiesProps) {
   const id = useId()
   const [editing, setEditing] = useState<PropertyEdit | null>(null)
-  const current = editing?.source === field ? editing : null
+  const current = editing?.source === field && editing.revision === revision ? editing : null
   const draft = current?.draft ?? field
   const entry = getRegistryEntry(registry, field.type)
 
-  function edit(next: FormField) {
+  function edit(next: FormField, group?: string) {
     const result = updateField(document, next, registry)
     if (result.success) {
-      setEditing({ source: result.field, draft: next, issues: [] })
-      onChange(result.document)
+      setEditing({ source: result.field, draft: next, issues: [], revision })
+      onChange(result.document, group)
     } else {
-      setEditing({ source: field, draft: next, issues: result.issues })
+      setEditing({ source: field, draft: next, issues: result.issues, revision })
     }
   }
 
-  function editConfig(key: string, value: JsonValue | undefined) {
+  function editConfig(key: string, value: JsonValue | undefined, group?: string) {
     const config = { ...draft.config, [key]: value }
     if (value === undefined) delete config[key]
-    edit({ ...draft, config })
+    edit({ ...draft, config }, group)
   }
 
   const errorId = current?.issues.length ? `${id}-errors` : undefined
@@ -109,13 +112,13 @@ export function FieldProperties({ document, field, registry, onChange, onDuplica
         Field label
         <input value={draft.label} aria-invalid={commonError("label")}
           aria-describedby={commonError("label") ? errorId : undefined}
-          onChange={event => edit({ ...draft, label: event.currentTarget.value })} />
+          onChange={event => edit({ ...draft, label: event.currentTarget.value }, `label:${field.id}`)} />
       </label>
       <label>
         Submission name
         <input value={draft.name} aria-invalid={commonError("name")}
           aria-describedby={commonError("name") ? errorId : undefined}
-          onChange={event => edit({ ...draft, name: event.currentTarget.value })} />
+          onChange={event => edit({ ...draft, name: event.currentTarget.value }, `name:${field.id}`)} />
       </label>
       <label className="rsk-editor__toggle">
         <input type="checkbox" checked={draft.required ?? false}
@@ -125,11 +128,12 @@ export function FieldProperties({ document, field, registry, onChange, onDuplica
       {Object.entries(entry?.editableProperties ?? {}).map(([key, property]) => {
         if (!property) return null
         const value = draft.config[key]
+        const group = `config:${field.id}:${JSON.stringify(key)}`
         const invalid = current?.issues.some(issue => issue.path[2] === "config" && issue.path[3] === key) || undefined
 
         if (property.control === "options") {
           return <OptionProperties key={key} label={property.label} value={value}
-            onChange={next => editConfig(key, next)} />
+            onChange={(next, cell) => editConfig(key, next, cell === undefined ? undefined : `${group}:${cell}`)} />
         }
         if (property.control === "checkbox") {
           return (
@@ -149,7 +153,7 @@ export function FieldProperties({ document, field, registry, onChange, onDuplica
                 aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
                 onInput={event => {
                   const input = event.currentTarget
-                  if (!input.validity.badInput) editConfig(key, input.value === "" ? undefined : input.valueAsNumber)
+                  if (!input.validity.badInput) editConfig(key, input.value === "" ? undefined : input.valueAsNumber, group)
                 }} />
             </label>
           )
@@ -159,7 +163,7 @@ export function FieldProperties({ document, field, registry, onChange, onDuplica
             {property.label}
             <input type={property.control} value={typeof value === "string" ? value : ""}
               aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
-              onChange={event => editConfig(key, event.currentTarget.value || undefined)} />
+              onChange={event => editConfig(key, event.currentTarget.value || undefined, group)} />
           </label>
         )
       })}

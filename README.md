@@ -38,6 +38,10 @@ Use **Add section** to group fields. Choose **Add fields to** in the palette to 
 
 Removing a section moves its fields to the end of **Unsectioned fields**. The canvas and renderer display unsectioned fields first, then named sections in document order. Existing flat documents remain valid under schema version 1.
 
+Use the **Undo** and **Redo** buttons or press **Ctrl/⌘+Z** to undo and **Ctrl/⌘+Shift+Z** to redo while editing. **Ctrl+Y** also redoes on Windows and Linux. Typing into one property groups valid changes until focus leaves that control. Field moves, deletions, and other discrete changes each take one step. The preview keeps its own input shortcuts.
+
+The editor keeps up to 100 undo steps in memory. Pass the document received by `onChange` back as the `document` prop, as in the example. Supplying a replacement document starts a fresh history.
+
 The editor and renderer both use the built-in registry by default. To include custom fields, pass the same extended registry to the editor, document parser, and renderer. A custom definition can provide `initialConfig` to supply values required by its schema when a field is added from the palette. A schema that accepts `{}` can omit `initialConfig`.
 
 ## Render a saved form

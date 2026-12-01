@@ -7,23 +7,30 @@ import { getRegistryEntry } from "../registry.js"
 import { addSection, removeSection } from "./document-edits.js"
 import { currentDestination, describeDestination, moveField, pointerDestination, sameDestination, stepDestination } from "./reorder.js"
 import type { FieldDestination } from "./reorder.js"
+import type { EditorChange } from "./history.js"
 
 interface FieldCanvasProps {
   document: FormDocument
   registry: FieldRegistry
   selectedId: string | undefined
-  onChange: (document: FormDocument) => void
+  revision: number
+  onChange: EditorChange
+  onMove: (document: FormDocument, fieldId: string) => void
   onSelect: (id: string) => void
   registerFieldButton: (id: string, button: HTMLButtonElement | null) => void
 }
 
 interface ReorderSession {
+  document: FormDocument
+  revision: number
   mode: "keyboard" | "pointer"
   fieldId: string
   destination: FieldDestination | undefined
 }
 
 interface PointerGesture {
+  document: FormDocument
+  revision: number
   pointerId: number
   fieldId: string
   x: number
@@ -32,7 +39,7 @@ interface PointerGesture {
 }
 
 export function FieldCanvas({
-  document, registry, selectedId, onChange, onSelect, registerFieldButton,
+  document, registry, selectedId, revision, onChange, onMove, onSelect, registerFieldButton,
 }: FieldCanvasProps) {
   const id = useId()
   const groups = groupFields(document)
@@ -43,7 +50,8 @@ export function FieldCanvas({
   const pointer = useRef<PointerGesture | undefined>(undefined)
   const suppressClick = useRef(false)
   const focusRequest = useRef<{ fieldId: string } | { sectionId: string | undefined } | undefined>(undefined)
-  const [session, setSession] = useState<ReorderSession>()
+  const [drag, setSession] = useState<ReorderSession>()
+  const session = drag?.document === document && drag.revision === revision ? drag : undefined
   const [announcement, announce] = useState("")
 
   useEffect(() => {
@@ -76,8 +84,7 @@ export function FieldCanvas({
     const placement = describeDestination(groups, fieldId, destination)
     announce(`Moved ${field.label} to ${placement}.`)
     focusRequest.current = { fieldId }
-    onSelect(fieldId)
-    onChange(edited)
+    onMove(edited, fieldId)
   }
 
   function cancel() {
@@ -93,34 +100,37 @@ export function FieldCanvas({
     }
     const destination = currentDestination(groups, fieldId)
     if (!destination) return
-    setSession({ mode: "keyboard", fieldId, destination })
+    setSession({ document, revision, mode: "keyboard", fieldId, destination })
     announce(`Picked up ${label}. Use Up or Down to choose a new position.`)
   }
 
   function startPointer(event: PointerEvent<HTMLButtonElement>, fieldId: string) {
-    if (!event.isPrimary || event.button !== 0 || pointer.current) return
+    if (!event.isPrimary || event.button !== 0
+      || (pointer.current?.document === document && pointer.current.revision === revision)) return
     suppressClick.current = false
-    pointer.current = { pointerId: event.pointerId, fieldId, x: event.clientX, y: event.clientY, active: false }
+    pointer.current = { document, revision, pointerId: event.pointerId, fieldId, x: event.clientX, y: event.clientY, active: false }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   function trackPointer(event: PointerEvent<HTMLButtonElement>) {
     const gesture = pointer.current
-    if (!gesture || gesture.pointerId !== event.pointerId || !canvas.current) return
+    if (!gesture || gesture.document !== document || gesture.revision !== revision
+      || gesture.pointerId !== event.pointerId || !canvas.current) return
     if (!gesture.active && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 5) return
 
     gesture.active = true
     const destination = pointerDestination(canvas.current, event.clientX, event.clientY)
-    setSession(previous => previous?.mode === "pointer" && previous.fieldId === gesture.fieldId
+    setSession(previous => previous?.document === document && previous.revision === revision
+      && previous.mode === "pointer" && previous.fieldId === gesture.fieldId
       && sameDestination(previous.destination, destination)
-      ? previous : { mode: "pointer", fieldId: gesture.fieldId, destination })
+      ? previous : { document, revision, mode: "pointer", fieldId: gesture.fieldId, destination })
   }
 
   function endPointer(event: PointerEvent<HTMLButtonElement>) {
     const gesture = pointer.current
     if (!gesture || gesture.pointerId !== event.pointerId) return
     pointer.current = undefined
-    if (!gesture.active || !canvas.current) return
+    if (!gesture.active || gesture.document !== document || gesture.revision !== revision || !canvas.current) return
 
     suppressClick.current = true
     finish(gesture.fieldId, pointerDestination(canvas.current, event.clientX, event.clientY))
@@ -130,14 +140,15 @@ export function FieldCanvas({
     const gesture = pointer.current
     if (!gesture || gesture.pointerId !== event.pointerId) return
     pointer.current = undefined
-    if (gesture.active) {
+    if (gesture.active && gesture.document === document && gesture.revision === revision) {
       suppressClick.current = true
       cancel()
     }
   }
 
   function renameSection(section: FormSection, title: string) {
-    onChange({ ...document, sections: document.sections?.map(item => item.id === section.id ? { ...item, title } : item) })
+    const sections = document.sections?.map(item => item.id === section.id ? { ...item, title } : item)
+    onChange({ ...document, sections }, `section:${section.id}:title`)
   }
 
   return (
@@ -161,7 +172,7 @@ export function FieldCanvas({
         return (
           <section className="rsk-editor__group" key={sectionId ?? ""} aria-label={groupTitle}>
             {section ? (
-              <SectionHeader key={section.id} section={section} registerInput={input => {
+              <SectionHeader key={section.id} section={section} revision={revision} registerInput={input => {
                 if (input) sectionInputs.current.set(section.id, input)
                 else sectionInputs.current.delete(section.id)
               }} onRename={title => renameSection(section, title)} onRemove={() => {
@@ -240,24 +251,29 @@ export function FieldCanvas({
   )
 }
 
-function SectionHeader({ section, registerInput, onRename, onRemove }: {
+function SectionHeader({ section, revision, registerInput, onRename, onRemove }: {
   section: FormSection
+  revision: number
   registerInput: (input: HTMLInputElement | null) => void
   onRename: (title: string) => void
   onRemove: () => void
 }) {
   const id = useId()
-  const [invalid, setInvalid] = useState(false)
+  const [draft, setDraft] = useState<{ section: FormSection; revision: number; title: string }>()
+  const invalid = draft?.section === section && draft.revision === revision ? draft : undefined
   return (
     <div className="rsk-editor__section-header">
       <label>
         Section title
-        <input ref={input => { registerInput(input) }} value={invalid ? "" : section.title}
-          aria-invalid={invalid || undefined} aria-describedby={invalid ? id : undefined}
+        <input ref={input => { registerInput(input) }} value={invalid?.title ?? section.title}
+          aria-invalid={Boolean(invalid) || undefined} aria-describedby={invalid ? id : undefined}
           onChange={event => {
             const title = event.currentTarget.value
-            setInvalid(!title.trim())
-            if (title.trim()) onRename(title)
+            if (!title.trim()) setDraft({ section, revision, title })
+            else {
+              setDraft(undefined)
+              onRename(title)
+            }
           }} />
       </label>
       <button type="button" aria-label={`Remove section ${section.title}`} onClick={onRemove}>Remove section</button>
