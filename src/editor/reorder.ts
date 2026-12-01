@@ -77,15 +77,64 @@ export function moveField(document: FormDocument, fieldId: string, destination: 
   return { ...document, fields }
 }
 
-export function pointerDestination(canvas: HTMLElement, x: number, y: number): FieldDestination | undefined {
+export function pointerDestination(canvas: HTMLElement, x: number, y: number, pickedId: string): FieldDestination | undefined {
   const root = canvas.getRootNode() as Document | ShadowRoot
-  const slot = root.elementFromPoint?.(x, y)?.closest<HTMLElement>("[data-fsk-slot]")
-  if (!slot || slot.closest("[data-fsk-canvas]") !== canvas) return undefined
+  const group = root.elementFromPoint?.(x, y)?.closest<HTMLElement>("[data-fsk-group]")
+  if (!group || group.closest("[data-fsk-canvas]") !== canvas) return undefined
 
-  const bounds = slot.getBoundingClientRect()
-  const after = Boolean(slot.dataset.fskSlot) && y >= bounds.top + bounds.height / 2
-  return {
-    sectionId: slot.dataset.fskSection || undefined,
-    beforeId: after ? (slot.nextElementSibling?.getAttribute("data-fsk-slot") || undefined) : slot.dataset.fskSlot || undefined,
+  // Keep the whole section usable, including row gaps and section padding.
+  const rows = group.querySelectorAll<HTMLElement>(":scope > .fsk-editor__list > [data-fsk-slot]")
+  let start = 0
+  let end = rows.length
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2)
+    const row = rows[middle]!
+    const bounds = row.getBoundingClientRect()
+    if (y < bounds.top + bounds.height / 2) end = middle
+    else start = middle + 1
   }
+  const next = rows[start]?.dataset.fskSlot
+  const beforeId = next === pickedId ? rows[start + 1]?.dataset.fskSlot : next
+  return { sectionId: group.dataset.fskGroup || undefined, beforeId: beforeId || undefined }
+}
+
+export function scrollContainers(canvas: HTMLElement) {
+  const document = canvas.ownerDocument
+  const view = document.defaultView
+  const containers: Element[] = []
+  if (!view) return containers
+
+  let ancestor: Element | null = canvas
+  while (ancestor && ancestor !== document.scrollingElement) {
+    if (/auto|scroll|overlay/.test(view.getComputedStyle(ancestor).overflowY)) containers.push(ancestor)
+    const root = ancestor.getRootNode()
+    ancestor = ancestor.parentElement ?? ("host" in root ? (root as ShadowRoot).host : null)
+  }
+  if (document.scrollingElement) containers.push(document.scrollingElement)
+  return containers
+}
+
+export function autoScroll(containers: readonly Element[], x: number, y: number, frameScale: number) {
+  for (const element of containers) {
+    const view = element.ownerDocument.defaultView
+    if (!view || element.scrollHeight <= element.clientHeight) continue
+    const viewport = element === element.ownerDocument.scrollingElement
+    const bounds = viewport
+      ? { top: 0, bottom: view.innerHeight, left: 0, right: view.innerWidth }
+      : element.getBoundingClientRect()
+    const top = Math.max(0, bounds.top)
+    const bottom = Math.min(view.innerHeight, bounds.bottom)
+    if (bottom <= top || x < bounds.left || x > bounds.right || y < top || y > bottom) continue
+
+    const edge = Math.min(76, (bottom - top) / 4)
+    const towardTop = Math.max(0, 1 - (y - top) / edge)
+    const towardBottom = Math.max(0, 1 - (bottom - y) / edge)
+    if (towardTop === 0 && towardBottom === 0) continue
+    const delta = Math.round(23 * (towardBottom ** 2 - towardTop ** 2) * frameScale)
+    if (delta === 0) continue
+    const previous = element.scrollTop
+    element.scrollBy({ top: delta, behavior: "instant" })
+    if (element.scrollTop !== previous) return true
+  }
+  return false
 }

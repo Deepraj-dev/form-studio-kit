@@ -55,6 +55,27 @@ async function verifyEditor(page, bundle, stylesheet) {
   await max.press("Control+z")
   assert.equal(await max.inputValue(), "5")
   await waitForFocus(max)
+
+  const emailRow = contact.getByRole("button", { name: "Reorder Work email" }).locator("..")
+  await profileScore.scrollIntoViewIfNeeded()
+  const sourceBox = await profileScore.boundingBox()
+  const targetBox = await emailRow.boundingBox()
+  assert.ok(sourceBox && targetBox)
+  const sourceX = sourceBox.x + sourceBox.width / 2
+  const sourceY = sourceBox.y + sourceBox.height / 2
+  const targetX = targetBox.x + targetBox.width / 2
+  const targetY = targetBox.y + targetBox.height / 4
+  await page.mouse.move(sourceX, sourceY)
+  await page.mouse.down()
+  await page.mouse.move(targetX, targetY, { steps: 12 })
+  await page.locator(".fsk-editor__drag-preview").waitFor()
+  await emailRow.and(page.locator("[data-fsk-target]")).waitFor()
+  await page.mouse.up()
+  await contactScore.waitFor()
+  await waitForFocus(contactScore)
+  assert.deepEqual(await order(contact), ["Reorder Profile score", "Reorder Work email"])
+  await page.keyboard.press("Control+z")
+  await profileScore.waitFor()
 }
 
 async function verifyRenderer(page, bundle) {
@@ -86,13 +107,13 @@ export async function verifyBrowser({ renderer, editor, stylesheet }) {
   const channel = process.env.FSK_BROWSER_CHANNEL
   const browser = await chromium.launch(channel ? { channel } : {})
   try {
-    const editorPage = await browser.newPage()
+    const editorPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
     editorPage.setDefaultTimeout(10_000)
     await verifyEditor(editorPage, editor, stylesheet)
     const rendererPage = await browser.newPage()
     rendererPage.setDefaultTimeout(10_000)
     await verifyRenderer(rendererPage, renderer)
-    console.log("Browser verified keyboard moves, focus, undo and redo, and custom-field submission.")
+    console.log("Browser verified pointer and keyboard moves, focus, undo and redo, and custom-field submission.")
   } finally {
     await browser.close()
   }

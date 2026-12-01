@@ -26,14 +26,14 @@ function npm(cwd, args, capture = false) {
   })
 }
 
-async function buildBrowserApp(name, component, includeStyles = false) {
+async function buildBrowserApp(name, component) {
   return build({
     absWorkingDir: app,
     stdin: {
       contents: [
         'import { createRoot } from "react-dom/client"',
         `import { ${component} } from "./${name}-app.tsx"`,
-        ...(includeStyles ? ['import "form-studio-kit/editor/styles.css"'] : []),
+        `import "form-studio-kit/${name}/styles.css"`,
         `createRoot(document.getElementById("root")).render(<${component} />)`,
       ].join("\n"),
       resolveDir: app,
@@ -82,10 +82,10 @@ function verifyInstalledPackage() {
   const installed = join(app, "node_modules", "form-studio-kit")
   const manifest = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"))
   assert.equal(manifest.license, "MIT")
-  assert.deepEqual(readdirSync(installed).sort(), ["LICENSE", "README.md", "dist", "package.json", "website"])
+  assert.deepEqual(readdirSync(installed).filter(entry => entry !== "node_modules").sort(), ["LICENSE", "README.md", "dist", "package.json", "website"])
   assert.deepEqual(readdirSync(join(installed, "website")), ["public"])
   assert.deepEqual(readdirSync(join(installed, "website", "public")), ["form-studio-kit.svg"])
-  assert.deepEqual(Object.keys(manifest.exports).sort(), [".", "./editor", "./editor/styles.css", "./renderer"])
+  assert.deepEqual(Object.keys(manifest.exports).sort(), [".", "./controls", "./editor", "./editor/styles.css", "./renderer", "./renderer/styles.css"])
   assert.equal(manifest.types, manifest.exports["."].types)
 
   for (const [entry, targets] of Object.entries(manifest.exports)) {
@@ -124,9 +124,11 @@ try {
 
   const [renderer, editor] = await Promise.all([
     buildBrowserApp("renderer", "RendererApp"),
-    buildBrowserApp("editor", "EditorApp", true),
+    buildBrowserApp("editor", "EditorApp"),
   ])
   assertRendererIsolation(renderer)
+  assert.ok(renderer.outputFiles.some(file => file.path.endsWith(".css") && file.text.includes(".fsk-dropdown")),
+    "The shared controls CSS is missing from the standalone renderer.")
   assert.ok(Object.keys(editor.metafile.inputs).some(input => input.includes("form-studio-kit/dist/editor/")))
   assert.ok(editor.outputFiles.some(file => file.path.endsWith(".css") && file.contents.length > 0),
     "The editor stylesheet was removed from the consumer bundle.")

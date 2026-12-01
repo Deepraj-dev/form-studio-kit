@@ -6,7 +6,7 @@ import { parseFormDocument } from "form-studio-kit"
 import { FormEditor } from "form-studio-kit/editor"
 import { builtInFields, FormRenderer } from "form-studio-kit/renderer"
 import { addSection, deleteField, removeSection } from "../dist/editor/document-edits.js"
-import { currentDestination, moveField, pointerDestination, stepDestination } from "../dist/editor/reorder.js"
+import { autoScroll, currentDestination, moveField, pointerDestination, stepDestination } from "../dist/editor/reorder.js"
 import { groupFields } from "../dist/layout.js"
 
 const document = {
@@ -69,34 +69,59 @@ test("keyboard destinations cover moves within a section, across its boundary, a
   assert.deepEqual(ids(document), [["nickname"], ["email", "name"], ["role"], []])
 })
 
-function slotAt(sectionId, fieldId, nextId, y, inCanvas = true) {
+function sectionAt(sectionId, fieldIds, y, pickedId, inCanvas = true) {
   const canvas = {
     getRootNode: () => ({
-      elementFromPoint: () => ({ closest: () => slot }),
+      elementFromPoint: () => ({ closest: () => group }),
     }),
   }
-  const slot = {
-    dataset: { fskSection: sectionId, fskSlot: fieldId },
-    getBoundingClientRect: () => ({ top: 20, height: 40 }),
+  const group = {
+    dataset: { fskGroup: sectionId },
     closest: () => inCanvas ? canvas : {},
-    nextElementSibling: { getAttribute: () => nextId },
+    querySelectorAll: () => [...fieldIds, ""].map((fieldId, index) => ({
+      dataset: { fskSlot: fieldId },
+      getBoundingClientRect: () => ({ top: 20 + index * 50, height: 40 }),
+    })),
   }
-  return pointerDestination(canvas, 5, y)
+  return pointerDestination(canvas, 5, y, pickedId)
 }
 
-test("pointer hit targets place fields above or below rows and allow drops into empty sections", () => {
-  const above = slotAt("contact", "email", "name", 25)
+test("pointer drops work in row gaps, section padding, and empty sections", () => {
+  const above = sectionAt("contact", ["email", "name"], 25, "name")
   assert.deepEqual(ids(moveField(document, "name", above)), [["nickname"], ["name", "email"], ["role"], []])
 
-  const below = slotAt("profile", "role", "", 55)
+  const gap = sectionAt("contact", ["email", "name"], 65, "nickname")
+  assert.deepEqual(ids(moveField(document, "nickname", gap)), [[], ["email", "nickname", "name"], ["role"], []])
+
+  const below = sectionAt("profile", ["role"], 55, "email")
   const across = moveField(document, "email", below)
   assert.deepEqual(ids(across), [["nickname"], ["name"], ["role", "email"], []])
   assert.equal(across.fields.find(field => field.id === "email").sectionId, "profile")
 
-  const end = slotAt("empty", "", "", 30)
+  const end = sectionAt("empty", [], 30, "email")
   assert.deepEqual(ids(moveField(document, "email", end)), [["nickname"], ["name"], ["role"], ["email"]])
-  assert.equal(slotAt("contact", "name", "", 55, false), undefined)
+  assert.equal(moveField(document, "email", sectionAt("contact", ["email", "name"], 25, "email")), undefined)
+  assert.equal(sectionAt("contact", ["name"], 55, "name", false), undefined)
   assert.equal(moveField(document, "email", { sectionId: "profile", beforeId: "name" }), undefined)
+})
+
+test("drag auto-scroll uses the nearest scrollable element and falls back to the page at its limit", () => {
+  const ownerDocument = { defaultView: { innerHeight: 500, innerWidth: 800 } }
+  const makeScroller = (height, scrollHeight) => ({
+    ownerDocument, clientHeight: height, scrollHeight, scrollTop: 0,
+    getBoundingClientRect: () => ({ top: 100, bottom: 500, left: 50, right: 750 }),
+    scrollBy({ top }) { this.scrollTop = Math.max(0, Math.min(scrollHeight - height, this.scrollTop + top)) },
+  })
+  const inner = makeScroller(400, 800)
+  const page = makeScroller(500, 1000)
+  ownerDocument.scrollingElement = page
+  assert.equal(autoScroll([inner, page], 400, 250, 1), false)
+  assert.equal(autoScroll([inner, page], 400, 495, 1), true)
+  assert.ok(inner.scrollTop > 0)
+  assert.equal(page.scrollTop, 0)
+  inner.scrollTop = 400
+  assert.equal(autoScroll([inner, page], 400, 495, 1), true)
+  assert.ok(page.scrollTop > 0)
 })
 
 test("removing a section keeps its fields and deletion chooses the next visual field", () => {

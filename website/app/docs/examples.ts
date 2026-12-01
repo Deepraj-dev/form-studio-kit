@@ -12,6 +12,7 @@ export function Editor() {
 
 export const rendererCode = `import { importFormDocument } from "form-studio-kit"
 import { builtInFields, FormRenderer } from "form-studio-kit/renderer"
+import "form-studio-kit/renderer/styles.css"
 
 export function SavedForm({ json }: { json: string }) {
   const result = importFormDocument(json, builtInFields)
@@ -24,6 +25,7 @@ export function SavedForm({ json }: { json: string }) {
 export const customCode = `import { z } from "zod"
 import { createFieldRegistry, defineField } from "form-studio-kit"
 import { builtInFields } from "form-studio-kit/renderer"
+import { Input } from "form-studio-kit/controls"
 
 const rating = defineField({
   label: "Rating",
@@ -31,15 +33,19 @@ const rating = defineField({
   initialConfig: { max: 5 },
   editableProperties: { max: { label: "Maximum", control: "number" } },
   getDefaultValue: () => 1,
+  validate: (value, { max }) =>
+    typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max
+      ? undefined
+      : \`Choose a score from 1 to \${max}.\`,
   component: ({ inputId, name, config, value, onChange, required, invalid, errorId }) => (
-    <input
+    <Input
       id={inputId}
       name={name}
-      type="range"
+      type="number"
       min={1}
       max={config.max}
-      value={typeof value === "number" ? value : 1}
-      onChange={event => onChange(event.currentTarget.valueAsNumber)}
+      value={typeof value === "number" ? value : ""}
+      onChange={event => onChange(event.currentTarget.value === "" ? null : event.currentTarget.valueAsNumber)}
       required={required}
       aria-invalid={invalid || undefined}
       aria-describedby={errorId}
@@ -49,17 +55,28 @@ const rating = defineField({
 
 export const registry = createFieldRegistry({ ...builtInFields, rating })`
 
-export const api = [
-  { name: "createFormDocument(title?)", entry: "/editor", description: "Creates an empty versioned document with a stable ID." },
-  { name: "FormEditor", entry: "/editor", description: "Edits a host-controlled document. Use document and onChange to save changes, registry to extend field types, and onPreviewSubmit to inspect test submissions." },
-  { name: "FormRenderer", entry: "/renderer", description: "Renders a parsed document. The onSubmit callback receives visible, validated answers keyed by submission name." },
-  { name: "builtInFields", entry: "/renderer", description: "Registers text, email, number, select, checkbox, and date inputs." },
-  { name: "defineField(definition)", entry: "root", description: "Infers component props and editable properties from a Zod 4 configuration schema." },
-  { name: "createFieldRegistry(fields)", entry: "root", description: "Creates a typed registry of field definitions." },
-  { name: "parseFormDocument(input, registry)", entry: "root", description: "Validates a decoded current-version document and returns a typed document or issues." },
-  { name: "importFormDocument(json, registry)", entry: "root", description: "Decodes JSON, migrates supported older formats, and returns a typed document or issues." },
-  { name: "exportFormDocument(document)", entry: "root", description: "Serializes a validated document as JSON." },
-]
+export const documentCode = `import {
+  FORM_SCHEMA_VERSION, createId, exportFormDocument,
+  importFormDocument, parseFormDocument,
+} from "form-studio-kit"
+import { builtInFields } from "form-studio-kit/renderer"
+
+const draft = {
+  schemaVersion: FORM_SCHEMA_VERSION,
+  id: createId(),
+  title: "Contact details",
+  fields: [{
+    id: createId(), type: "email", name: "email",
+    label: "Email", config: {},
+  }],
+}
+
+const result = parseFormDocument(draft, builtInFields)
+if (result.success) {
+  const json = exportFormDocument(result.document)
+  const reopened = importFormDocument(json, builtInFields)
+  if (reopened.success) console.log(reopened.document)
+}`
 
 export const schemaCode = `{
   "schemaVersion": 1,

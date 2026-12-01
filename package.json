@@ -23,7 +23,8 @@
   "type": "module",
   "types": "./dist/index.d.ts",
   "sideEffects": [
-    "./dist/editor/styles.css"
+    "./dist/editor/styles.css",
+    "./dist/renderer/styles.css"
   ],
   "exports": {
     ".": {
@@ -41,6 +42,14 @@
     "./editor/styles.css": {
       "types": "./dist/editor/styles.d.ts",
       "default": "./dist/editor/styles.css"
+    },
+    "./renderer/styles.css": {
+      "types": "./dist/renderer/styles.d.ts",
+      "default": "./dist/renderer/styles.css"
+    },
+    "./controls": {
+      "types": "./dist/controls/index.d.ts",
+      "import": "./dist/controls/index.js"
     }
   },
   "files": [
@@ -61,9 +70,12 @@
     "site:check": "node scripts/check-website.mjs"
   },
   "peerDependencies": {
-    "react": "^18.0.0 || ^19.0.0"
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
   },
   "dependencies": {
+    "@floating-ui/react": "0.27.12",
+    "react-day-picker": "10.0.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {

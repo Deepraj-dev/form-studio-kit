@@ -23,13 +23,15 @@ test("renders a parsed onboarding form with named controls, labels, and defaults
     assert.match(html, new RegExp(`id="[^"]+-field-${field.id}"`))
     assert.match(html, new RegExp(`name="${field.name}"`))
   }
-  assert.match(html, /<form aria-labelledby="([^"]+)" noValidate=""><h2 id="\1" tabindex="-1">Team onboarding/)
+  assert.match(html, /<form aria-labelledby="([^"]+)" noValidate="" class="fsk-form"><h2 id="\1" tabindex="-1">Team onboarding/)
   assert.match(html, /type="text"[^>]*value="Avery Patel"/)
   assert.match(html, /required="" type="email" placeholder="you@example.com"/)
   assert.match(html, /type="number" step="any" min="1" max="100"[^>]*value="8"/)
-  assert.match(html, /<option value="business" selected="">Business/)
+  assert.match(html, /role="combobox"[^>]*><span>Business<\/span>/)
+  assert.doesNotMatch(html, /<select/)
   assert.match(html, /type="checkbox"[^>]*checked=""/)
-  assert.match(html, /type="date"[^>]*value="2027-01-15"/)
+  assert.match(html, /placeholder="YYYY-MM-DD"[^>]*value="2027-01-15"/)
+  assert.match(html, /aria-label="Open calendar"/)
 })
 
 test("blocks an invalid onboarding submission and delivers typed values after correction", () => {

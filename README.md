@@ -6,7 +6,7 @@ Form Studio Kit is a TypeScript SDK for embedding a visual form builder in React
 
 ## Install
 
-Use React 18 or 19 and an ES module-aware bundler. The package includes TypeScript declarations.
+Use matching versions of React and React DOM (18 or 19) and an ES module-aware bundler. The package includes TypeScript declarations.
 
 ```sh
 npm install form-studio-kit
@@ -19,7 +19,9 @@ To try a local release tarball, run `npm install ./form-studio-kit-0.1.0.tgz` in
 | `form-studio-kit` | Form types, registries, validation, and versioned JSON import and export |
 | `form-studio-kit/renderer` | Render saved forms and receive submitted values |
 | `form-studio-kit/editor` | Embed the visual editor and live preview |
-| `form-studio-kit/editor/styles.css` | Import the editor stylesheet in the host app |
+| `form-studio-kit/editor/styles.css` | Editor and shared control styles |
+| `form-studio-kit/renderer/styles.css` | Standalone renderer and shared control styles |
+| `form-studio-kit/controls` | Reusable Button, Input, Textarea, Checkbox, Dropdown, and DateInput |
 
 ## Embed the form editor
 
@@ -100,6 +102,7 @@ Parse the decoded JSON with the registry you plan to render with. The standalone
 ```tsx
 import { parseFormDocument } from "form-studio-kit"
 import { builtInFields, FormRenderer } from "form-studio-kit/renderer"
+import "form-studio-kit/renderer/styles.css"
 import type { SubmittedValues } from "form-studio-kit/renderer"
 
 export function OnboardingForm({ savedDocument, onSubmit }: {
@@ -116,6 +119,8 @@ export function OnboardingForm({ savedDocument, onSubmit }: {
 ```
 
 Set `required: true` on a saved field to require an answer. The renderer focuses the first invalid control on submit and links each error to its control. For a required checkbox, the user must check the box.
+
+The renderer stylesheet includes the custom dropdown and calendar. The editor stylesheet already includes these styles. Set CSS properties such as `--fsk-accent`, `--fsk-line`, `--fsk-surface`, and `--fsk-radius` on your app's document root to theme both inline controls and floating panels.
 
 Each built-in field accepts an optional `config.defaultValue`. The callback receives values keyed by field name. Text and email produce strings, number produces a number or `null`, select produces an option string or `null`, checkbox produces a boolean, and date produces a `YYYY-MM-DD` string or `null`. Empty text and email produce `""`. The host app handles saving the submitted values.
 
@@ -206,14 +211,14 @@ npx playwright-core install chromium
 npm run test:integration -- --browser
 ```
 
-The integration check packs the current SDK, installs it in a separate React app with its own lockfile, type-checks and renders both entry points, and inspects the production bundle's dependency graph. The optional browser check exercises keyboard moves within and across sections, focus restoration, undo and redo, and custom-field validation and submission. GitHub Actions is configured to run the browser check.
+The integration check packs the current SDK, installs it in a separate React app with its own lockfile, type-checks and renders both entry points, and inspects the production bundle's dependency graph. The optional browser check exercises pointer and keyboard moves within and across sections, focus restoration, undo and redo, and custom-field validation and submission. GitHub Actions is configured to run the browser check.
 
-Production consumer bundles measured with esbuild 0.27.3 and React 19.2.5. The JS totals include React, Zod, and the consumer's custom field. Gzip sizes use level 9.
+Production consumer bundles measured with esbuild 0.27.3 and React 19.2.5. The JS totals include React, Zod, and the consumer's custom field. Gzip sizes use level 9. The integration fixture builds a single JavaScript file per app. Bundlers with code splitting can load the calendar when it is opened.
 
 | Consumer entry | JS bytes | Gzipped JS bytes | CSS bytes | Gzipped CSS bytes |
 | --- | ---: | ---: | ---: | ---: |
-| Renderer only | 534,453 | 129,434 | 0 | 0 |
-| Editor and preview | 557,443 | 136,116 | 4,405 | 1,343 |
+| Renderer only | 682,723 | 177,375 | 6,762 | 1,905 |
+| Editor and preview | 708,425 | 185,130 | 12,265 | 3,005 |
 
 Editing benchmarks ran on an Apple M4 with Node 24.21.0. Each case used 40 warmup iterations and 200 measured iterations. The forms use five sections and conditional fields. These timings cover the SDK's document operations. Browser rendering and paint are outside the measurement.
 

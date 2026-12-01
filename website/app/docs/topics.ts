@@ -4,6 +4,7 @@ export const topics = [
   { slug: "renderer", title: "Renderer", summary: "Display saved forms and receive typed submission values." },
   { slug: "documents", title: "JSON and migrations", summary: "Persist schemas, import older files, and understand validation errors." },
   { slug: "custom-fields", title: "Custom fields", summary: "Register React components with typed configuration." },
+  { slug: "controls", title: "Controls", summary: "Try the shared UI controls and use them in your own React components." },
   { slug: "api", title: "API reference", summary: "Find public exports by their package entry point." },
 ] as const
 

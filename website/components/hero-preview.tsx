@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { Dropdown, Input } from "form-studio-kit/controls"
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react"
 import { Braces, GripVertical, Layers, Workflow } from "lucide-react"
 
@@ -25,17 +26,15 @@ export function HeroPreview() {
           <div className="hero-demo__preview">
             <div className="hero-demo__label">Try the condition</div>
             <label htmlFor="demo-account">Account type</label>
-            <select id="demo-account" value={account} onChange={event => setAccount(event.currentTarget.value)}>
-              <option value="personal">Personal</option>
-              <option value="business">Business</option>
-            </select>
+            <Dropdown id="demo-account" value={account} onValueChange={setAccount}
+              options={[{ value: "personal", label: "Personal" }, { value: "business", label: "Business" }]} />
             <AnimatePresence initial={false}>
               {companyVisible && (
                 <motion.div key="company" initial={reduced ? false : { opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
                   transition={{ duration: reduced ? 0 : .22 }} className="hero-demo__conditional">
                   <label htmlFor="demo-company">Company name</label>
-                  <input id="demo-company" placeholder="Acme Studio" />
+                  <Input id="demo-company" placeholder="Acme Studio" />
                 </motion.div>
               )}
             </AnimatePresence>

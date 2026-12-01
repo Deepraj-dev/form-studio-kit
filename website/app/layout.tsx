@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { logoPath, npmUrl, repositoryUrl } from "../components/links"
 import { SiteNav } from "../components/site-nav"
 import "@fontsource-variable/manrope"
+import "form-studio-kit/editor/styles.css"
 import "./site.css"
 
 export const metadata: Metadata = {

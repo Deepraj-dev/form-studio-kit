@@ -1,3 +1,4 @@
+import { Button, Checkbox, DateInput, Input } from "../controls/index.js"
 import { useId, useState } from "react"
 import type { DocumentIssue, FormDocument, FormField } from "../document.js"
 import { getRegistryEntry } from "../registry.js"
@@ -50,18 +51,18 @@ function OptionProperties({ label, value, onChange }: {
         <div className="fsk-editor__option" key={index}>
           <label>
             Option {index + 1} label
-            <input value={option.label} onChange={event => edit(index, "label", event.currentTarget.value)} />
+            <Input value={option.label} onChange={event => edit(index, "label", event.currentTarget.value)} />
           </label>
           <label>
             Option {index + 1} value
-            <input value={option.value} onChange={event => edit(index, "value", event.currentTarget.value)} />
+            <Input value={option.value} onChange={event => edit(index, "value", event.currentTarget.value)} />
           </label>
-          <button type="button" onClick={() => onChange(options.filter((_, position) => position !== index))}>
+          <Button type="button" onClick={() => onChange(options.filter((_, position) => position !== index))}>
             Remove option {index + 1}
-          </button>
+          </Button>
         </div>
       ))}
-      <button type="button" onClick={add}>Add option</button>
+      <Button type="button" onClick={add}>Add option</Button>
     </fieldset>
   )
 }
@@ -98,18 +99,18 @@ export function FieldProperties({ document, field, registry, onChange, revision,
     <div className="fsk-editor__properties" aria-describedby={errorId}>
       <label>
         Field label
-        <input value={draft.label} aria-invalid={commonError("label")}
+        <Input value={draft.label} aria-invalid={commonError("label")}
           aria-describedby={commonError("label") ? errorId : undefined}
           onChange={event => edit({ ...draft, label: event.currentTarget.value }, `label:${field.id}`)} />
       </label>
       <label>
         Submission name
-        <input value={draft.name} aria-invalid={commonError("name")}
+        <Input value={draft.name} aria-invalid={commonError("name")}
           aria-describedby={commonError("name") ? errorId : undefined}
           onChange={event => edit({ ...draft, name: event.currentTarget.value }, `name:${field.id}`)} />
       </label>
       <label className="fsk-editor__toggle">
-        <input type="checkbox" checked={draft.required ?? false}
+        <Checkbox checked={draft.required ?? false}
           onChange={event => edit({ ...draft, required: event.currentTarget.checked })} />
         Required
       </label>
@@ -126,7 +127,7 @@ export function FieldProperties({ document, field, registry, onChange, revision,
         if (property.control === "checkbox") {
           return (
             <label className="fsk-editor__toggle" key={key}>
-              <input type="checkbox" checked={value === true} aria-invalid={invalid}
+              <Checkbox checked={value === true} aria-invalid={invalid}
                 aria-describedby={invalid ? errorId : undefined}
                 onChange={event => editConfig(key, event.currentTarget.checked)} />
               {property.label}
@@ -137,7 +138,7 @@ export function FieldProperties({ document, field, registry, onChange, revision,
           return (
             <label key={key}>
               {property.label}
-              <input type="number" step="any" value={typeof value === "number" ? value : ""}
+              <Input type="number" step="any" value={typeof value === "number" ? value : ""}
                 aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
                 onInput={event => {
                   const input = event.currentTarget
@@ -146,10 +147,21 @@ export function FieldProperties({ document, field, registry, onChange, revision,
             </label>
           )
         }
+        if (property.control === "date") {
+          const inputId = `${id}-${encodeURIComponent(key)}`
+          return (
+            <div key={key}>
+              <label htmlFor={inputId}>{property.label}</label>
+              <DateInput id={inputId} value={typeof value === "string" ? value : ""}
+                aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
+                onValueChange={next => editConfig(key, next || undefined, group)} />
+            </div>
+          )
+        }
         return (
           <label key={key}>
             {property.label}
-            <input type={property.control} value={typeof value === "string" ? value : ""}
+            <Input type={property.control} value={typeof value === "string" ? value : ""}
               aria-invalid={invalid} aria-describedby={invalid ? errorId : undefined}
               onChange={event => editConfig(key, event.currentTarget.value || undefined, group)} />
           </label>
@@ -168,8 +180,8 @@ export function FieldProperties({ document, field, registry, onChange, revision,
         </div>
       )}
       <div className="fsk-editor__actions">
-        <button type="button" onClick={onDuplicate}>Duplicate field</button>
-        <button type="button" className="fsk-editor__delete" onClick={onDelete}>Delete field</button>
+        <Button type="button" onClick={onDuplicate}>Duplicate field</Button>
+        <Button type="button" variant="danger" onClick={onDelete}>Delete field</Button>
       </div>
     </div>
   )

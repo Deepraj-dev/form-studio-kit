@@ -1,3 +1,4 @@
+import { Dropdown, Input } from "../controls/index.js"
 import type { FormField, VisibilityRule } from "../document.js"
 import type { FieldValue } from "../registry.js"
 import { blockedVisibilitySources } from "../visibility.js"
@@ -29,14 +30,12 @@ function AnswerValue({ field, value, onChange }: {
     return (
       <label>
         Compare with
-        <select value={JSON.stringify(value)} onChange={event => {
-          const choice = choices.find(choice => JSON.stringify(choice.value) === event.currentTarget.value)
-          if (choice) onChange(choice.value)
-        }}>
-          {choices.map(choice => (
-            <option key={JSON.stringify(choice.value)} value={JSON.stringify(choice.value)}>{choice.label}</option>
-          ))}
-        </select>
+        <Dropdown value={JSON.stringify(value)}
+          options={choices.map(choice => ({ value: JSON.stringify(choice.value), label: choice.label }))}
+          onValueChange={value => {
+            const choice = choices.find(choice => JSON.stringify(choice.value) === value)
+            if (choice) onChange(choice.value)
+          }} />
       </label>
     )
   }
@@ -47,23 +46,22 @@ function AnswerValue({ field, value, onChange }: {
     <>
       <label>
         Answer type
-        <select value={type} onChange={event => onChange(emptyValues[event.currentTarget.value as keyof typeof emptyValues])}>
-          <option value="string">Text</option>
-          <option value="number">Number</option>
-          <option value="boolean">Checkbox</option>
-          <option value="empty">No answer (null)</option>
-        </select>
+        <Dropdown value={type} onValueChange={value => onChange(emptyValues[value as keyof typeof emptyValues])}
+          options={[
+            { value: "string", label: "Text" }, { value: "number", label: "Number" },
+            { value: "boolean", label: "Checkbox" }, { value: "empty", label: "No answer (null)" },
+          ]} />
       </label>
       {typeof value === "string" && (
         <label>
           Compare with
-          <input value={value} onChange={event => onChange(event.currentTarget.value, true)} />
+          <Input value={value} onChange={event => onChange(event.currentTarget.value, true)} />
         </label>
       )}
       {typeof value === "number" && (
         <label>
           Compare with
-          <input type="number" step="any" value={value} onInput={event => {
+          <Input type="number" step="any" value={value} onInput={event => {
             const answer = event.currentTarget.valueAsNumber
             if (Number.isFinite(answer)) onChange(answer, true)
           }} />
@@ -72,10 +70,8 @@ function AnswerValue({ field, value, onChange }: {
       {typeof value === "boolean" && (
         <label>
           Compare with
-          <select value={String(value)} onChange={event => onChange(event.currentTarget.value === "true")}>
-            <option value="true">Checked</option>
-            <option value="false">Unchecked</option>
-          </select>
+          <Dropdown value={String(value)} onValueChange={answer => onChange(answer === "true")}
+            options={[{ value: "true", label: "Checked" }, { value: "false", label: "Unchecked" }]} />
         </label>
       )}
     </>
@@ -97,24 +93,21 @@ export function VisibilityProperties({ fields, field, onChange }: {
       <legend>Visibility</legend>
       <label>
         Show based on
-        <select value={source?.id ?? ""} onChange={event => {
-          const selected = sources.find(item => item.id === event.currentTarget.value)
+        <Dropdown value={source?.id ?? ""} options={[
+          { value: "", label: "Always visible" },
+          ...sources.map(item => ({ value: item.id, label: `${item.label} (${item.name})` })),
+        ]} onValueChange={value => {
+          const selected = sources.find(item => item.id === value)
           onChange(selected ? { fieldId: selected.id, operator: "equals", value: initialValue(selected) } : undefined)
-        }}>
-          <option value="">Always visible</option>
-          {sources.map(item => <option key={item.id} value={item.id}>{item.label} ({item.name})</option>)}
-        </select>
+        }} />
       </label>
       {rule && source && (
         <>
           <label>
             Condition
-            <select value={rule.operator} onChange={event => onChange({
-              ...rule, operator: event.currentTarget.value === "notEquals" ? "notEquals" : "equals",
-            })}>
-              <option value="equals">Equals</option>
-              <option value="notEquals">Does not equal</option>
-            </select>
+            <Dropdown value={rule.operator}
+              options={[{ value: "equals", label: "Equals" }, { value: "notEquals", label: "Does not equal" }]}
+              onValueChange={value => onChange({ ...rule, operator: value === "notEquals" ? "notEquals" : "equals" })} />
           </label>
           <AnswerValue field={source} value={rule.value}
             onChange={(value, continuous) => onChange({ ...rule, value }, continuous)} />

@@ -45,8 +45,8 @@ test("builds and previews an onboarding form from editor operations", () => {
   assert.equal(parseFormDocument(removed.document, builtInFields).success, true)
   const html = renderToStaticMarkup(createElement(FormEditor, { document: removed.document, onChange: () => {} }))
   assert.match(html, /<h2[^>]*>Live preview<\/h2><form/)
-  assert.match(html, /type="text" placeholder="Your full name" name="fullName"/)
-  assert.match(html, /type="email" name="email"/)
+  assert.match(html, /type="text" placeholder="Your full name"[^>]* name="fullName"/)
+  assert.match(html, /type="email"[^>]* name="email"/)
   assert.doesNotMatch(html, /Work email copy/)
 })
 
@@ -78,5 +78,5 @@ test("uses a custom field's registered initial config in the palette and preview
   const { document } = addField(createFormDocument(), "department", "Department", palette[0].config)
   const html = renderToStaticMarkup(createElement(FormEditor, { document, registry, onChange: () => {} }))
   assert.match(html, /<output>Your department<\/output>/)
-  assert.match(html, /<button type="button" disabled="">Add Department<\/button>/)
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Add Department<\/button>/)
 })

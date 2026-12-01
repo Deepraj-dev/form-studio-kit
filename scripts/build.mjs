@@ -12,5 +12,7 @@ execFileSync(process.execPath, [compiler, "-p", "tsconfig.json"], {
   stdio: "inherit",
 })
 
-copyFileSync(new URL("src/editor/styles.css", root), new URL("editor/styles.css", output))
-writeFileSync(new URL("editor/styles.d.ts", output), "export {}\n")
+for (const entry of ["editor", "renderer"]) {
+  copyFileSync(new URL(`src/${entry}/styles.css`, root), new URL(`${entry}/styles.css`, output))
+  writeFileSync(new URL(`${entry}/styles.d.ts`, output), "export {}\n")
+}

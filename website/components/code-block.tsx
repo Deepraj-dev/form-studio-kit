@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { Button } from "form-studio-kit/controls"
 import { Check, Copy } from "lucide-react"
 
 type CodeLine = { content: string; color?: string }[]
@@ -36,15 +37,15 @@ export function CodeBlock({ code, label, compact = false, lines }: {
   return (
     <div className={`code-block${compact ? " code-block--compact" : ""}`}>
       {label && <div className="code-block__label">{label}</div>}
-      <pre><code ref={codeRef}>{lines ? lines.map((line, lineIndex) => (
+      <pre tabIndex={0} aria-label={label ?? "Install command"}><code ref={codeRef}>{lines ? lines.map((line, lineIndex) => (
         <span key={lineIndex}>
           {line.map((token, index) => <span key={index} style={{ color: token.color }}>{token.content}</span>)}
           {lineIndex < lines.length - 1 && "\n"}
         </span>
       )) : code}</code></pre>
-      <button type="button" className="code-block__copy" onClick={copy} aria-label="Copy code" title="Copy code">
+      <Button className="code-block__copy" onClick={copy} aria-label="Copy code" title="Copy code">
         {message === "Copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-      </button>
+      </Button>
       <span className="sr-only" role="status">{message}</span>
     </div>
   )

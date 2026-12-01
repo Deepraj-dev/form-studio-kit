@@ -109,10 +109,11 @@ test("offers select option labels in the rule editor and prevents choosing a dep
     fields: fixture.fields, field, onChange: () => {},
   }))
   const dependent = render(fixture.fields[1])
-  assert.match(dependent, /Show based on<select><option value="">Always visible/)
-  assert.match(dependent, /<option value="account" selected="">Account type \(accountType\)/)
-  assert.match(dependent, /<option value="&quot;business&quot;" selected="">Business<\/option>/)
-  assert.doesNotMatch(render(fixture.fields[0]), /value="company-name"/)
+  assert.match(dependent, /role="combobox"[^>]*><span>Account type \(accountType\)<\/span>/)
+  assert.match(dependent, /role="combobox"[^>]*><span>Business<\/span>/)
+  const source = render(fixture.fields[0])
+  assert.match(source, /Show based on<button[^>]*role="combobox"[^>]*><span>Always visible<\/span>/)
+  assert.match(source, /Add an independent field to use its answer here/)
 
   const edit = updateField(fixture, {
     ...fixture.fields[1],

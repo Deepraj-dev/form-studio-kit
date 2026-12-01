@@ -112,6 +112,6 @@ test("recognizes editor shortcuts across platforms and ignores composition and A
 test("renders named history buttons with shortcuts and an initially empty history", () => {
   const html = renderToStaticMarkup(createElement(FormEditor, { document: initial, onChange: () => {} }))
   assert.match(html, /role="group" aria-label="Edit history"/)
-  assert.match(html, /aria-disabled="true" aria-keyshortcuts="Control\+Z Meta\+Z">Undo/)
-  assert.match(html, /aria-disabled="true" aria-keyshortcuts="Control\+Shift\+Z Meta\+Shift\+Z Control\+Y">Redo/)
+  assert.match(html, /aria-disabled="true" aria-keyshortcuts="Control\+Z Meta\+Z"[^>]*>Undo/)
+  assert.match(html, /aria-disabled="true" aria-keyshortcuts="Control\+Shift\+Z Meta\+Shift\+Z Control\+Y"[^>]*>Redo/)
 })

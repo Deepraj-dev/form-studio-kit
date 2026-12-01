@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs"
 import { extname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
+import ts from "typescript"
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants.js"
 import config, { pagesBasePath, repositoryUrl } from "../website/next.config.mjs"
 
@@ -26,6 +27,7 @@ const guides = [
   { path: "/docs/renderer/", title: "Renderer", anchor: "load" },
   { path: "/docs/documents/", title: "JSON and migrations", anchor: "migrations" },
   { path: "/docs/custom-fields/", title: "Custom fields", anchor: "register" },
+  { path: "/docs/controls/", title: "Controls", anchor: "try-controls" },
   { path: "/docs/api/", title: "API reference", anchor: "api-root" },
 ]
 const routes = [...primaryRoutes, ...guides]
@@ -75,8 +77,17 @@ for (const { path, title, anchor } of routes) {
       fontCount++
     }
   }
-  if (anchor) {
-    assert.ok(html.includes(`id="${anchor}"`) && html.includes(`href="#${anchor}"`), `Missing outline target ${anchor} on ${path}`)
+  if (path.startsWith("/docs/")) {
+    const outlines = [...html.matchAll(/<nav aria-label="On this page" class="docs-outline-links">([\s\S]*?)<\/nav>/g)]
+    const sections = [...html.matchAll(/<section id="([^"]+)" aria-labelledby="[^"]+"><h2 id="[^"]+">([^<]+)<\/h2>/g)]
+      .map(([, id, label]) => [id, label])
+    assert.ok(sections.length > 0, `Missing sections on ${path}`)
+    assert.equal(outlines.length, 2, `Expected a desktop and mobile outline on ${path}`)
+    for (const [, outline] of outlines) {
+      const links = [...outline.matchAll(/<a href="#([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(([, id, label]) => [id, label])
+      assert.deepEqual(links, sections, `Outline links differ from actual headings on ${path}`)
+    }
+    if (anchor) assert.ok(sections.some(([id]) => id === anchor), `Missing deep link ${anchor} on ${path}`)
   }
 }
 assert.ok(fontCount > 0, "Expected the export to reference a self-hosted font.")
@@ -87,6 +98,41 @@ for (const guide of guides) {
 }
 assert.ok(docs.includes(`href="${repositoryUrl}"`), "Missing the repository link.")
 assert.match(docs, /href="https:\/\/www\.npmjs\.com\/package\/form-studio-kit"/)
+const manifestPath = new URL("../package.json", import.meta.url)
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
+const apiPage = readFileSync(exportedFile(origin + base + "/docs/api/"), "utf8")
+let apiCount = 0
+
+for (const [entry, target] of Object.entries(manifest.exports)) {
+  const importPath = entry === "." ? manifest.name : manifest.name + entry.slice(1)
+  if (entry.endsWith(".css")) {
+    assert.ok(apiPage.includes(`data-api-stylesheet="${importPath}"`), `Missing stylesheet ${importPath} in API reference`)
+    continue
+  }
+  const declarations = ts.createSourceFile(target.types, readFileSync(new URL(target.types, manifestPath), "utf8"), ts.ScriptTarget.Latest)
+  const expected = []
+  for (const statement of declarations.statements) {
+    if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+      for (const name of statement.exportClause.elements) expected.push(`${name.name.text}:${statement.isTypeOnly || name.isTypeOnly ? "type" : "value"}`)
+      continue
+    }
+    if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue
+    if (ts.isVariableStatement(statement)) {
+      for (const variable of statement.declarationList.declarations) expected.push(`${variable.name.getText(declarations)}:value`)
+    } else if (ts.isFunctionDeclaration(statement) || ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
+      const kind = ts.isFunctionDeclaration(statement) ? "value" : "type"
+      if (statement.name) expected.push(`${statement.name.text}:${kind}`)
+    }
+  }
+  const start = apiPage.indexOf(`data-api-module="${importPath}"`)
+  assert.notEqual(start, -1, `Missing API module ${importPath}`)
+  const block = apiPage.slice(start).split("</section>")[0]
+  const actual = [...block.matchAll(/data-api-export="([^"]+)" data-api-kind="(type|value)"/g)]
+    .map(([, name, kind]) => `${name}:${kind}`)
+  assert.deepEqual(actual.sort(), expected.sort(), `API docs drifted from the public exports of ${importPath}`)
+  apiCount += actual.length
+}
+console.log(`Verified ${apiCount} named APIs and types plus stylesheet exports against the package declarations.`)
 console.log(`Verified all ${routes.length} direct routes, documentation navigation, icon, and compiled assets under ${base}/.`)
 
 if (options.browser) {
@@ -106,21 +152,96 @@ if (options.browser) {
       ".txt": "text/plain",
       ".woff2": "font/woff2",
     }
-    await page.route(`${origin}/**`, route => {
+    function pageRoute(route) {
       const path = exportedFile(route.request().url())
       return path && existsSync(path)
         ? route.fulfill({ path, contentType: mime[extname(path)] })
         : route.fulfill({ status: 404 })
-    })
+    }
+    await page.route(`${origin}/**`, pageRoute)
+
+    const narrowPage = await browser.newPage({ isMobile: true, hasTouch: true, reducedMotion: "reduce" })
+    try {
+      await narrowPage.route(`${origin}/**`, pageRoute)
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await narrowPage.setViewportSize({ width, height: 844 })
+        for (const { path } of routes) {
+          await narrowPage.goto(origin + base + path)
+          await narrowPage.evaluate(() => document.fonts.ready)
+          assert.deepEqual(await narrowPage.evaluate(() => ({
+            viewport: document.documentElement.clientWidth,
+            content: document.documentElement.scrollWidth,
+          })), { viewport: width, content: width }, `Page overflow at ${width}px on ${path}`)
+        }
+      }
+      await narrowPage.setViewportSize({ width: 320, height: 640 })
+      await narrowPage.goto(origin + base + "/docs/renderer/")
+      await narrowPage.locator(".handbook-mobile-outline summary").tap()
+      await narrowPage.getByRole("navigation", { name: "On this page" }).getByRole("link").first().tap()
+      assert.equal(new URL(narrowPage.url()).hash, "#load")
+      assert.equal(await narrowPage.locator(".handbook-content pre").first().evaluate(code => code.scrollWidth > code.clientWidth), true)
+
+      await narrowPage.goto(origin + base + "/playground/")
+      const editorNavigation = narrowPage.getByRole("navigation", { name: "Editor sections" })
+      await editorNavigation.getByRole("button", { name: "Palette" }).tap()
+      await narrowPage.getByRole("button", { name: "Add Text", exact: true }).tap()
+      await editorNavigation.getByRole("button", { name: "Properties" }).tap()
+      const properties = narrowPage.getByRole("region", { name: "Field properties" })
+      assert.equal(await properties.evaluate(panel => panel === document.activeElement), true)
+      const longLabel = "Mobile contact details for the team account " + "LongUnbrokenLabel".repeat(5)
+      await properties.getByLabel("Field label", { exact: true }).fill(longLabel)
+      await editorNavigation.getByRole("button", { name: "Preview" }).tap()
+      const preview = narrowPage.getByRole("region", { name: "Live preview" })
+      assert.equal(await preview.evaluate(panel => panel === document.activeElement), true)
+      await preview.getByLabel(longLabel).waitFor()
+      assert.equal(await narrowPage.evaluate(() => document.documentElement.scrollWidth), 320)
+      await editorNavigation.getByRole("button", { name: "Palette" }).tap()
+      await narrowPage.getByRole("button", { name: "Add Date", exact: true }).tap()
+      await editorNavigation.getByRole("button", { name: "Preview" }).tap()
+      const date = preview.getByRole("textbox", { name: "Date", exact: true })
+      await date.fill("2027-01-15")
+      await preview.getByRole("button", { name: "Open calendar" }).tap()
+      const calendar = narrowPage.getByRole("dialog", { name: "Choose a date" })
+      await calendar.getByRole("grid", { name: "January 2027" }).waitFor()
+      await narrowPage.keyboard.press("Escape")
+      await calendar.waitFor({ state: "hidden" })
+      assert.equal(await date.inputValue(), "2027-01-15")
+      await preview.getByRole("button", { name: "Open calendar" }).tap()
+      await calendar.getByRole("button", { name: /January 20th, 2027/ }).tap()
+      await calendar.waitFor({ state: "hidden" })
+      assert.equal(await date.inputValue(), "2027-01-20")
+    } finally {
+      await narrowPage.close()
+    }
+    console.log("Checked all routes at 320, 390, 768, 1024, and 1440px, plus touch navigation and editing at 320px.")
 
     await page.goto(origin + base + "/")
     const logo = page.getByRole("link", { name: "Form Studio Kit home" }).locator("img")
     assert.equal(await logo.evaluate(image => image.complete && image.naturalWidth > 0), true)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
     const heroExample = page.getByRole("region", { name: "Onboarding visibility example" })
-    await heroExample.getByLabel("Account type").selectOption("personal")
+    const heroAccount = heroExample.getByRole("combobox", { name: "Account type" })
+    await heroAccount.focus()
+    await heroAccount.press("ArrowDown")
+    const personal = page.getByRole("option", { name: "Personal", exact: true })
+    await personal.waitFor()
+    const menu = page.getByRole("listbox")
+    await menu.and(page.locator("[data-positioned]")).waitFor()
+    const triggerBounds = await heroAccount.boundingBox()
+    const menuBounds = await menu.boundingBox()
+    assert.ok(triggerBounds && menuBounds)
+    assert.ok(Math.abs(triggerBounds.x - menuBounds.x) <= 1, "Dropdown is offset from its trigger")
+    assert.ok(Math.abs(triggerBounds.width - menuBounds.width) <= 1, "Dropdown width differs from its trigger")
+    const business = page.getByRole("option", { name: "Business", exact: true })
+    const personalBounds = await personal.boundingBox()
+    const businessBounds = await business.boundingBox()
+    assert.ok(personalBounds && businessBounds && businessBounds.y > personalBounds.y + personalBounds.height,
+      "Dropdown options must have space between their hover states")
+    await page.keyboard.press("Home")
+    await page.keyboard.press("Enter")
     await heroExample.getByLabel("Company name").waitFor({ state: "hidden" })
-    await heroExample.getByLabel("Account type").selectOption("business")
+    await heroAccount.click()
+    await page.getByRole("option", { name: "Business", exact: true }).click()
     await heroExample.getByLabel("Company name").waitFor()
     await page.setViewportSize({ width: 1440, height: 2300 })
     assert.equal(await page.locator("footer").evaluate(footer =>
@@ -136,7 +257,8 @@ if (options.browser) {
     await page.goto(origin + base + "/playground/")
 
     const form = page.getByRole("form", { name: "Team onboarding" })
-    await form.getByLabel("Account type").selectOption("business")
+    await form.getByRole("combobox", { name: "Account type" }).click()
+    await page.getByRole("option", { name: "Business", exact: true }).click()
     await form.getByLabel("Company name").fill("Acme Studio")
     await form.getByRole("button", { name: "Submit preview" }).click()
     const payload = page.getByRole("tabpanel", { name: "Submitted values" }).locator("pre")
@@ -156,16 +278,41 @@ if (options.browser) {
     await page.getByRole("button", { name: "Import JSON" }).click()
     await form.waitFor()
 
-    await page.getByLabel("Load example").selectOption("legacy")
+    await page.getByRole("combobox", { name: "Load example" }).click()
+    await page.getByRole("option", { name: "Legacy onboarding (v0)", exact: true }).click()
     await page.getByText("Migrated schema 0 → 1.").waitFor()
     const legacyForm = page.getByRole("form", { name: "Legacy team onboarding" })
-    assert.equal(JSON.parse(await json.inputValue()).fields[0].name, "fullName")
+    assert.equal(JSON.parse(await json.inputValue()).fields[0].key, "fullName")
+    const migrated = page.getByRole("region", { name: "Current form JSON" }).locator("pre")
+    assert.equal(JSON.parse(await migrated.textContent()).fields[0].name, "fullName")
 
     await json.fill('{"schemaVersion":42}')
-    await page.getByRole("button", { name: "Import JSON" }).click()
+    await page.getByRole("button", { name: "Validate JSON" }).click()
     await page.getByRole("alert").filter({ hasText: "Unsupported schemaVersion 42" }).waitFor()
     await editorTab.click()
     await legacyForm.waitFor()
+    await page.getByRole("combobox", { name: "Load example" }).click()
+    await page.getByRole("option", { name: "All built-in fields", exact: true }).click()
+    const standalone = page.getByRole("tab", { name: "Standalone preview" })
+    await standalone.click()
+    const allFields = page.getByRole("form", { name: "All built-in fields" })
+    await allFields.getByRole("textbox", { name: "Work email" }).fill("avery@example.com")
+    await allFields.getByRole("button", { name: "Submit", exact: true }).click()
+    assert.equal(JSON.parse(await payload.textContent()).startDate, "2027-01-15")
+
+    await page.getByRole("combobox", { name: "Load example" }).click()
+    await page.getByRole("option", { name: "Custom rating field", exact: true }).click()
+    await standalone.click()
+    const customForm = page.getByRole("form", { name: "Custom rating field" })
+    await customForm.getByRole("spinbutton", { name: "Experience rating" }).fill("4")
+    await customForm.getByRole("button", { name: "Submit", exact: true }).click()
+    assert.deepEqual(JSON.parse(await payload.textContent()), { rating: 4 })
+
+    await page.goto(origin + base + "/docs/controls/")
+    const controls = page.getByRole("form", { name: "Contact preferences" })
+    await controls.getByRole("textbox", { name: "Name", exact: true }).fill("Avery")
+    await controls.getByRole("button", { name: "Save preferences" }).click()
+    assert.equal(JSON.parse(await page.locator(".controls-demo__result pre").textContent()).name, "Avery")
     assert.deepEqual(appErrors, [])
     console.log("Browser checked mobile layout, direct navigation, submission, round-trip import, and migration.")
   } finally {

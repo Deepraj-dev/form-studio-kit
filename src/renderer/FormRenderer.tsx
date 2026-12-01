@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import type { FormEvent } from "react"
+import { Button } from "../controls/index.js"
 import type { FormDocument } from "../document.js"
 import type { FieldRegistry } from "../registry.js"
 import { builtInFields } from "./fields.js"
@@ -60,13 +61,13 @@ function FormInstance({ document, registry = builtInFields, onSubmit, submitLabe
           onChange={nextValue => setDrafts(previous => new Map(previous).set(field.id, {
             type: field.type, value: nextValue,
           }))} />
-        {error && <p id={errorId}>{error}</p>}
+        {error && <p className="fsk-form-error" id={errorId}>{error}</p>}
       </div>
     )
   }
 
   return (
-    <form aria-labelledby={titleId} noValidate onSubmit={submit}>
+    <form aria-labelledby={titleId} noValidate onSubmit={submit} className="fsk-form">
       <h2 ref={titleRef} id={titleId} tabIndex={-1}>{document.title}</h2>
       {errors && errors.size > 0 && <p role="alert">Review the fields with errors and submit again.</p>}
       {groups.map(({ section, fields }) => section && fields.length > 0 ? (
@@ -75,7 +76,7 @@ function FormInstance({ document, registry = builtInFields, onSubmit, submitLabe
           {fields.map(renderField)}
         </fieldset>
       ) : fields.map(renderField))}
-      <button type="submit">{submitLabel}</button>
+      <Button type="submit" variant="primary">{submitLabel}</Button>
     </form>
   )
 }

@@ -40,8 +40,8 @@ export default function HomePage() {
             <h1>Add a form builder to your <span>React app.</span></h1>
             <p>Give users a visual form editor with conditional fields and live previews. Save the form as JSON, then render it and handle submissions in your app.</p>
             <div className="button-row">
-              <Link className="button button--primary" href="/playground/">Open playground</Link>
-              <Link className="button button--secondary" href="/docs/">Read the docs</Link>
+              <Link className="fsk-button fsk-button--primary" href="/playground/">Open playground</Link>
+              <Link className="fsk-button fsk-button--secondary" href="/docs/">Read the docs</Link>
             </div>
             <CodeBlock code="npm install form-studio-kit" compact />
           </Entrance>
@@ -58,7 +58,7 @@ export default function HomePage() {
               <li>Keep answers separate from the versioned form document.</li>
               <li>Register custom React fields with Zod-validated configuration.</li>
             </ul>
-            <Link className="button button--primary" href="/playground/">Try the onboarding form</Link>
+            <Link className="fsk-button fsk-button--primary" href="/playground/">Try the onboarding form</Link>
           </div>
           <ExampleTabs label="Onboarding code examples" items={[
             { title: "Saved field", content: <SyntaxCode code={ruleExample} label="Form document · field definition" lang="json" /> },
