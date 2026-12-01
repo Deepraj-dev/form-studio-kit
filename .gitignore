@@ -1,3 +1,7 @@
 node_modules/
 dist/
 *.tgz
+website/.next/
+website/out/
+website/next-env.d.ts
+*.tsbuildinfo

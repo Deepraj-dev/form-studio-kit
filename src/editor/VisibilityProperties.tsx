@@ -93,7 +93,7 @@ export function VisibilityProperties({ fields, field, onChange }: {
   const source = sources.find(item => item.id === rule?.fieldId)
 
   return (
-    <fieldset className="rsk-editor__visibility">
+    <fieldset className="fsk-editor__visibility">
       <legend>Visibility</legend>
       <label>
         Show based on

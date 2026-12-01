@@ -1,1 +1,1 @@
-import "react-studio-kit/editor/styles.css"
+import "form-studio-kit/editor/styles.css"

@@ -3,9 +3,9 @@ import { test } from "node:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { z } from "zod"
-import { createFieldRegistry, defineField, parseFormDocument } from "react-studio-kit"
-import { createFormDocument, FormEditor } from "react-studio-kit/editor"
-import { builtInFields } from "react-studio-kit/renderer"
+import { createFieldRegistry, defineField, parseFormDocument } from "form-studio-kit"
+import { createFormDocument, FormEditor } from "form-studio-kit/editor"
+import { builtInFields } from "form-studio-kit/renderer"
 import { addField, deleteField, duplicateField, getPalette, updateField } from "../dist/editor/document-edits.js"
 
 test("makes all built-in fields addable with schema-valid initial configuration", () => {

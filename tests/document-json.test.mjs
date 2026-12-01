@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { exportFormDocument, FORM_SCHEMA_VERSION, importFormDocument, parseFormDocument } from "react-studio-kit"
-import { builtInFields, FormRenderer } from "react-studio-kit/renderer"
+import { exportFormDocument, FORM_SCHEMA_VERSION, importFormDocument, parseFormDocument } from "form-studio-kit"
+import { builtInFields, FormRenderer } from "form-studio-kit/renderer"
 
 function readFixture(name) {
   return readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8")

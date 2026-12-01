@@ -47,7 +47,7 @@ function OptionProperties({ label, value, onChange }: {
     <fieldset>
       <legend>{label}</legend>
       {options.map((option, index) => (
-        <div className="rsk-editor__option" key={index}>
+        <div className="fsk-editor__option" key={index}>
           <label>
             Option {index + 1} label
             <input value={option.label} onChange={event => edit(index, "label", event.currentTarget.value)} />
@@ -95,7 +95,7 @@ export function FieldProperties({ document, field, registry, onChange, revision,
   )
 
   return (
-    <div className="rsk-editor__properties" aria-describedby={errorId}>
+    <div className="fsk-editor__properties" aria-describedby={errorId}>
       <label>
         Field label
         <input value={draft.label} aria-invalid={commonError("label")}
@@ -108,7 +108,7 @@ export function FieldProperties({ document, field, registry, onChange, revision,
           aria-describedby={commonError("name") ? errorId : undefined}
           onChange={event => edit({ ...draft, name: event.currentTarget.value }, `name:${field.id}`)} />
       </label>
-      <label className="rsk-editor__toggle">
+      <label className="fsk-editor__toggle">
         <input type="checkbox" checked={draft.required ?? false}
           onChange={event => edit({ ...draft, required: event.currentTarget.checked })} />
         Required
@@ -125,7 +125,7 @@ export function FieldProperties({ document, field, registry, onChange, revision,
         }
         if (property.control === "checkbox") {
           return (
-            <label className="rsk-editor__toggle" key={key}>
+            <label className="fsk-editor__toggle" key={key}>
               <input type="checkbox" checked={value === true} aria-invalid={invalid}
                 aria-describedby={invalid ? errorId : undefined}
                 onChange={event => editConfig(key, event.currentTarget.checked)} />
@@ -162,14 +162,14 @@ export function FieldProperties({ document, field, registry, onChange, revision,
         edit(next, continuous ? `visibility:${field.id}:value` : undefined)
       }} />
       {current && errorId && (
-        <div id={errorId} role="alert" className="rsk-editor__errors">
+        <div id={errorId} role="alert" className="fsk-editor__errors">
           <p>Fix these properties to update the preview.</p>
           <ul>{current.issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>
         </div>
       )}
-      <div className="rsk-editor__actions">
+      <div className="fsk-editor__actions">
         <button type="button" onClick={onDuplicate}>Duplicate field</button>
-        <button type="button" className="rsk-editor__delete" onClick={onDelete}>Delete field</button>
+        <button type="button" className="fsk-editor__delete" onClick={onDelete}>Delete field</button>
       </div>
     </div>
   )

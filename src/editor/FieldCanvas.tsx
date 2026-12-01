@@ -69,7 +69,7 @@ export function FieldCanvas({
 
   useEffect(() => {
     if (session?.mode !== "keyboard") return
-    canvas.current?.querySelector("[data-rsk-target]")?.scrollIntoView({ block: "nearest", inline: "nearest" })
+    canvas.current?.querySelector("[data-fsk-target]")?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [session])
 
   function finish(fieldId: string, destination: FieldDestination | undefined) {
@@ -152,17 +152,17 @@ export function FieldCanvas({
   }
 
   return (
-    <div ref={canvas} data-rsk-canvas="" className="rsk-editor__canvas">
+    <div ref={canvas} data-fsk-canvas="" className="fsk-editor__canvas">
       <button type="button" ref={addButton} onClick={() => {
         const change = addSection(document)
         focusRequest.current = { sectionId: change.sectionId }
         onChange(change.document)
       }}>Add section</button>
-      <p id={`${id}-instructions`} className={document.fields.length === 0 ? "rsk-editor__sr-only" : undefined}>
+      <p id={`${id}-instructions`} className={document.fields.length === 0 ? "fsk-editor__sr-only" : undefined}>
         Drag the reorder handle or press Space or Enter to pick up a field. Press Up or Down to move through positions
         and sections. Press Space or Enter to drop, or Escape to cancel.
       </p>
-      <p role="status" className="rsk-editor__sr-only">{announcement}</p>
+      <p role="status" className="fsk-editor__sr-only">{announcement}</p>
 
       {groups.map(({ section, fields }) => {
         const sectionId = section?.id
@@ -170,7 +170,7 @@ export function FieldCanvas({
         const atEnd = sameDestination(session?.destination, { sectionId, beforeId: undefined })
 
         return (
-          <section className="rsk-editor__group" key={sectionId ?? ""} aria-label={groupTitle}>
+          <section className="fsk-editor__group" key={sectionId ?? ""} aria-label={groupTitle}>
             {section ? (
               <SectionHeader key={section.id} section={section} revision={revision} registerInput={input => {
                 if (input) sectionInputs.current.set(section.id, input)
@@ -180,20 +180,20 @@ export function FieldCanvas({
                 onChange(removeSection(document, section.id))
               }} />
             ) : <h3>{groupTitle}</h3>}
-            <ol className="rsk-editor__list">
+            <ol className="fsk-editor__list">
               {fields.map(field => {
                 const picked = session?.fieldId === field.id
                 return (
-                  <li className="rsk-editor__field" key={field.id} data-rsk-slot={field.id}
-                    data-rsk-section={sectionId ?? ""}
-                    data-rsk-target={sameDestination(session?.destination, { sectionId, beforeId: field.id }) || undefined}>
+                  <li className="fsk-editor__field" key={field.id} data-fsk-slot={field.id}
+                    data-fsk-section={sectionId ?? ""}
+                    data-fsk-target={sameDestination(session?.destination, { sectionId, beforeId: field.id }) || undefined}>
                     <button type="button" aria-pressed={field.id === selectedId}
                       ref={button => { registerFieldButton(field.id, button) }}
                       onClick={() => onSelect(field.id)}>
                       <span>{field.label}</span>
                       <small>{getRegistryEntry(registry, field.type)?.label ?? field.type}</small>
                     </button>
-                    <button type="button" className="rsk-editor__handle"
+                    <button type="button" className="fsk-editor__handle"
                       aria-label={`Reorder ${field.label}`} aria-describedby={`${id}-instructions`}
                       aria-pressed={picked}
                       ref={button => {
@@ -241,8 +241,8 @@ export function FieldCanvas({
                   </li>
                 )
               })}
-              <li className="rsk-editor__drop-end" aria-hidden="true" data-rsk-slot="" data-rsk-section={sectionId ?? ""}
-                data-rsk-target={atEnd || undefined}>{fields.length === 0 && "Drop a field here"}</li>
+              <li className="fsk-editor__drop-end" aria-hidden="true" data-fsk-slot="" data-fsk-section={sectionId ?? ""}
+                data-fsk-target={atEnd || undefined}>{fields.length === 0 && "Drop a field here"}</li>
             </ol>
           </section>
         )
@@ -262,7 +262,7 @@ function SectionHeader({ section, revision, registerInput, onRename, onRemove }:
   const [draft, setDraft] = useState<{ section: FormSection; revision: number; title: string }>()
   const invalid = draft?.section === section && draft.revision === revision ? draft : undefined
   return (
-    <div className="rsk-editor__section-header">
+    <div className="fsk-editor__section-header">
       <label>
         Section title
         <input ref={input => { registerInput(input) }} value={invalid?.title ?? section.title}
@@ -277,7 +277,7 @@ function SectionHeader({ section, revision, registerInput, onRename, onRemove }:
           }} />
       </label>
       <button type="button" aria-label={`Remove section ${section.title}`} onClick={onRemove}>Remove section</button>
-      {invalid && <p id={id} role="alert" className="rsk-editor__errors">Enter a section title.</p>}
+      {invalid && <p id={id} role="alert" className="fsk-editor__errors">Enter a section title.</p>}
     </div>
   )
 }

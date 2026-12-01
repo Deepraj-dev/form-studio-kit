@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { createElement } from "react"
 import { z } from "zod"
-import { createFieldRegistry, createId, defineField, parseFormDocument } from "react-studio-kit"
+import { createFieldRegistry, createId, defineField, parseFormDocument } from "form-studio-kit"
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/onboarding.json", import.meta.url), "utf8"))
 

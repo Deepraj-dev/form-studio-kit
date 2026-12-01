@@ -1,30 +1,32 @@
-# React Studio Kit
+<img src="website/public/form-studio-kit.svg" width="56" height="56" alt="" />
 
-React Studio Kit is a TypeScript SDK for embedding a visual form builder in React. The visual editor builds versioned form documents that you can save and pass to the standalone renderer.
+# Form Studio Kit
+
+Form Studio Kit is a TypeScript SDK for embedding a visual form builder in React. The visual editor builds versioned form documents that you can save and pass to the standalone renderer.
 
 ## Install
 
 Use React 18 or 19 and an ES module-aware bundler. The package includes TypeScript declarations.
 
 ```sh
-npm install react-studio-kit
+npm install form-studio-kit
 ```
 
-To try a local release tarball, run `npm install ./react-studio-kit-0.1.0.tgz` in your React app. Add `zod@^4` as a direct dependency when defining custom schemas.
+To try a local release tarball, run `npm install ./form-studio-kit-0.1.0.tgz` in your React app. Add `zod@^4` as a direct dependency when defining custom schemas.
 
 | Entry point | Use |
 | --- | --- |
-| `react-studio-kit` | Form types, registries, validation, and versioned JSON import and export |
-| `react-studio-kit/renderer` | Render saved forms and receive submitted values |
-| `react-studio-kit/editor` | Embed the visual editor and live preview |
-| `react-studio-kit/editor/styles.css` | Import the editor stylesheet in the host app |
+| `form-studio-kit` | Form types, registries, validation, and versioned JSON import and export |
+| `form-studio-kit/renderer` | Render saved forms and receive submitted values |
+| `form-studio-kit/editor` | Embed the visual editor and live preview |
+| `form-studio-kit/editor/styles.css` | Import the editor stylesheet in the host app |
 
 ## Embed the form editor
 
 ```tsx
 import { useState } from "react"
-import { createFormDocument, FormEditor } from "react-studio-kit/editor"
-import "react-studio-kit/editor/styles.css"
+import { createFormDocument, FormEditor } from "form-studio-kit/editor"
+import "form-studio-kit/editor/styles.css"
 
 export function OnboardingEditor() {
   const [document, setDocument] = useState(() => createFormDocument("Team onboarding"))
@@ -70,9 +72,9 @@ The property is named `showWhen` and references the source field's stable ID. Co
 ## Save and load JSON
 
 ```ts
-import { exportFormDocument, importFormDocument } from "react-studio-kit"
-import { builtInFields } from "react-studio-kit/renderer"
-import type { FormDocument } from "react-studio-kit"
+import { exportFormDocument, importFormDocument } from "form-studio-kit"
+import { builtInFields } from "form-studio-kit/renderer"
+import type { FormDocument } from "form-studio-kit"
 
 export function saveForm(document: FormDocument) {
   return exportFormDocument(document)
@@ -96,9 +98,9 @@ Export a validated document. Import JSON text with the same registry used to edi
 Parse the decoded JSON with the registry you plan to render with. The standalone entry point includes text, email, number, select, checkbox, and date fields.
 
 ```tsx
-import { parseFormDocument } from "react-studio-kit"
-import { builtInFields, FormRenderer } from "react-studio-kit/renderer"
-import type { SubmittedValues } from "react-studio-kit/renderer"
+import { parseFormDocument } from "form-studio-kit"
+import { builtInFields, FormRenderer } from "form-studio-kit/renderer"
+import type { SubmittedValues } from "form-studio-kit/renderer"
 
 export function OnboardingForm({ savedDocument, onSubmit }: {
   savedDocument: unknown
@@ -122,7 +124,7 @@ Each built-in field accepts an optional `config.defaultValue`. The callback rece
 Define a synchronous Zod 4 configuration schema and register a React component under a stable type key. TypeScript infers the component's `config` prop and the allowed editor controls from the schema.
 
 ```tsx
-import { createFieldRegistry, defineField, parseFormDocument } from "react-studio-kit"
+import { createFieldRegistry, defineField, parseFormDocument } from "form-studio-kit"
 import { z } from "zod"
 
 const registry = createFieldRegistry({
@@ -211,7 +213,7 @@ Production consumer bundles measured with esbuild 0.27.3 and React 19.2.5. The J
 | Consumer entry | JS bytes | Gzipped JS bytes | CSS bytes | Gzipped CSS bytes |
 | --- | ---: | ---: | ---: | ---: |
 | Renderer only | 534,453 | 129,434 | 0 | 0 |
-| Editor and preview | 557,443 | 136,109 | 4,405 | 1,343 |
+| Editor and preview | 557,443 | 136,116 | 4,405 | 1,343 |
 
 Editing benchmarks ran on an Apple M4 with Node 24.21.0. Each case used 40 warmup iterations and 200 measured iterations. The forms use five sections and conditional fields. These timings cover the SDK's document operations. Browser rendering and paint are outside the measurement.
 
@@ -225,10 +227,22 @@ Editing benchmarks ran on an Apple M4 with Node 24.21.0. Each case used 40 warmu
 
 ```sh
 npm pack
-npm run test:integration -- --tarball ./react-studio-kit-0.1.0.tgz
+npm run test:integration -- --tarball ./form-studio-kit-0.1.0.tgz
 ```
 
 The check installs the exact archive into a clean React app. It verifies the public exports, editor stylesheet, and TypeScript declarations with NodeNext and Bundler resolution, then renders both entry points.
+
+### Run the docs and playground
+
+```sh
+npm run site:dev
+npm run site:build
+npm run site:check
+```
+
+Open `http://localhost:3000/` for local development. The production build exports to `website/out` with directory indexes and assets. In GitHub Actions, the base path follows the repository name. Local production builds use `/form-studio-kit/`. The playground uses the same editor, renderer, and JSON APIs as an SDK consumer.
+
+After installing Playwright Chromium, run `npm run site:check -- --browser` to exercise navigation, form submission, JSON round-tripping, and the legacy migration in the static export.
 
 ## License
 

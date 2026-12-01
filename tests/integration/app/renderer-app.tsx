@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { FormRenderer } from "react-studio-kit/renderer"
-import type { SubmittedValues } from "react-studio-kit/renderer"
+import { FormRenderer } from "form-studio-kit/renderer"
+import type { SubmittedValues } from "form-studio-kit/renderer"
 import { onboarding, registry } from "./onboarding.js"
 
 export function RendererApp() {

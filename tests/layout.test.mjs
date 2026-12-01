@@ -2,9 +2,9 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { parseFormDocument } from "react-studio-kit"
-import { FormEditor } from "react-studio-kit/editor"
-import { builtInFields, FormRenderer } from "react-studio-kit/renderer"
+import { parseFormDocument } from "form-studio-kit"
+import { FormEditor } from "form-studio-kit/editor"
+import { builtInFields, FormRenderer } from "form-studio-kit/renderer"
 import { addSection, deleteField, removeSection } from "../dist/editor/document-edits.js"
 import { currentDestination, moveField, pointerDestination, stepDestination } from "../dist/editor/reorder.js"
 import { groupFields } from "../dist/layout.js"
@@ -76,7 +76,7 @@ function slotAt(sectionId, fieldId, nextId, y, inCanvas = true) {
     }),
   }
   const slot = {
-    dataset: { rskSection: sectionId, rskSlot: fieldId },
+    dataset: { fskSection: sectionId, fskSlot: fieldId },
     getBoundingClientRect: () => ({ top: 20, height: 40 }),
     closest: () => inCanvas ? canvas : {},
     nextElementSibling: { getAttribute: () => nextId },

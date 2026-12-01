@@ -122,19 +122,19 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
   }
 
   return (
-    <div className="rsk-editor">
+    <div className="fsk-editor">
       <div onKeyDown={onHistoryKeyDown} onBlur={closeGroup}>
-        <div className="rsk-editor__history" role="group" aria-label="Edit history">
+        <div className="fsk-editor__history" role="group" aria-label="Edit history">
           <button type="button" aria-disabled={history.past.length === 0}
             aria-keyshortcuts="Control+Z Meta+Z" onClick={() => replay("undo")}>Undo</button>
           <button type="button" aria-disabled={history.future.length === 0}
             aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" onClick={() => replay("redo")}>Redo</button>
-          <span role="status" className="rsk-editor__sr-only">
+          <span role="status" className="fsk-editor__sr-only">
             {historyStatus?.document === document && historyStatus.message}
           </span>
         </div>
-        <div className="rsk-editor__workspace">
-          <section ref={paletteRef} className="rsk-editor__panel" aria-labelledby={`${id}-palette`}>
+        <div className="fsk-editor__workspace">
+          <section ref={paletteRef} className="fsk-editor__panel" aria-labelledby={`${id}-palette`}>
             <h2 id={`${id}-palette`}>Field palette</h2>
             {palette.length === 0 && <p>No field types are registered.</p>}
             {Boolean(document.sections?.length) && (
@@ -146,7 +146,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
                 </select>
               </label>
             )}
-            <ul className="rsk-editor__list">
+            <ul className="fsk-editor__list">
               {palette.map(item => (
                 <li key={item.type}>
                   <button type="button" disabled={!item.config} onClick={() => create(item)}>Add {item.label}</button>
@@ -154,10 +154,10 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
                 </li>
               ))}
             </ul>
-            {paletteError && <p role="alert" className="rsk-editor__errors">{paletteError}</p>}
+            {paletteError && <p role="alert" className="fsk-editor__errors">{paletteError}</p>}
           </section>
 
-          <section className="rsk-editor__panel" aria-labelledby={`${id}-canvas`}>
+          <section className="fsk-editor__panel" aria-labelledby={`${id}-canvas`}>
             <h2 id={`${id}-canvas`}>Canvas</h2>
             <label>
               Form title
@@ -165,7 +165,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
                 aria-describedby={invalidTitle ? `${id}-title-error` : undefined}
                 onChange={event => editTitle(event.currentTarget.value)} />
             </label>
-            {invalidTitle && <p id={`${id}-title-error`} role="alert" className="rsk-editor__errors">Enter a form title.</p>}
+            {invalidTitle && <p id={`${id}-title-error`} role="alert" className="fsk-editor__errors">Enter a form title.</p>}
             {document.fields.length === 0 && <p>Choose a field from the palette to start your form.</p>}
             <FieldCanvas document={document} registry={registry} selectedId={selected?.id} onChange={edit}
               revision={history.revision} onMove={(next, fieldId) => {
@@ -178,7 +178,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
               }} />
           </section>
 
-          <section className="rsk-editor__panel" aria-labelledby={`${id}-properties`}>
+          <section className="fsk-editor__panel" aria-labelledby={`${id}-properties`}>
             <h2 id={`${id}-properties`}>Field properties</h2>
             {selected ? (
               <FieldProperties key={selected.id} document={document} field={selected} registry={registry} onChange={edit}
@@ -196,7 +196,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
         </div>
       </div>
 
-      <section className="rsk-editor__panel rsk-editor__preview" aria-labelledby={`${id}-preview`}>
+      <section className="fsk-editor__panel fsk-editor__preview" aria-labelledby={`${id}-preview`}>
         <h2 id={`${id}-preview`}>Live preview</h2>
         {document.fields.length === 0 ? <p>Fields will appear here as you add them.</p> : (
           <FormRenderer document={document} registry={registry} submitLabel="Submit preview"

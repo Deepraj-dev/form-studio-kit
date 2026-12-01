@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { createFieldRegistry, defineField, parseFormDocument } from "react-studio-kit"
-import { builtInFields } from "react-studio-kit/renderer"
+import { createFieldRegistry, defineField, parseFormDocument } from "form-studio-kit"
+import { builtInFields } from "form-studio-kit/renderer"
 
 const score = defineField({
   label: "Score",

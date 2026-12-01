@@ -79,13 +79,13 @@ export function moveField(document: FormDocument, fieldId: string, destination: 
 
 export function pointerDestination(canvas: HTMLElement, x: number, y: number): FieldDestination | undefined {
   const root = canvas.getRootNode() as Document | ShadowRoot
-  const slot = root.elementFromPoint?.(x, y)?.closest<HTMLElement>("[data-rsk-slot]")
-  if (!slot || slot.closest("[data-rsk-canvas]") !== canvas) return undefined
+  const slot = root.elementFromPoint?.(x, y)?.closest<HTMLElement>("[data-fsk-slot]")
+  if (!slot || slot.closest("[data-fsk-canvas]") !== canvas) return undefined
 
   const bounds = slot.getBoundingClientRect()
-  const after = Boolean(slot.dataset.rskSlot) && y >= bounds.top + bounds.height / 2
+  const after = Boolean(slot.dataset.fskSlot) && y >= bounds.top + bounds.height / 2
   return {
-    sectionId: slot.dataset.rskSection || undefined,
-    beforeId: after ? (slot.nextElementSibling?.getAttribute("data-rsk-slot") || undefined) : slot.dataset.rskSlot || undefined,
+    sectionId: slot.dataset.fskSection || undefined,
+    beforeId: after ? (slot.nextElementSibling?.getAttribute("data-fsk-slot") || undefined) : slot.dataset.fskSlot || undefined,
   }
 }

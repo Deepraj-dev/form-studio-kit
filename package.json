@@ -1,17 +1,17 @@
 {
-  "name": "react-studio-kit",
+  "name": "form-studio-kit",
   "version": "0.1.0",
   "description": "An embeddable, schema-driven form builder SDK for React.",
   "license": "MIT",
   "author": "Deepraj Dey",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Deepraj-dev/react-studio-kit.git"
+    "url": "git+https://github.com/Deepraj-dev/form-studio-kit.git"
   },
   "bugs": {
-    "url": "https://github.com/Deepraj-dev/react-studio-kit/issues"
+    "url": "https://github.com/Deepraj-dev/form-studio-kit/issues"
   },
-  "homepage": "https://github.com/Deepraj-dev/react-studio-kit#readme",
+  "homepage": "https://github.com/Deepraj-dev/form-studio-kit#readme",
   "keywords": [
     "react",
     "typescript",
@@ -44,7 +44,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "website/public/form-studio-kit.svg"
   ],
   "publishConfig": {
     "access": "public"
@@ -54,7 +55,10 @@
     "test": "npm run build && tsc -p tsconfig.test.json && node --test tests/*.test.mjs",
     "prepack": "npm run build",
     "test:integration": "node scripts/verify-integration.mjs",
-    "benchmark": "npm run build && node scripts/benchmark.mjs"
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "site:build": "npm run build && next build website --webpack",
+    "site:dev": "npm run build && next dev website --webpack",
+    "site:check": "node scripts/check-website.mjs"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"
@@ -63,11 +67,19 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@fontsource-variable/manrope": "5.3.0",
+    "@radix-ui/react-tabs": "1.2.1",
+    "@types/node": "24.13.5",
     "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
     "esbuild": "0.27.3",
+    "lucide-react": "1.84.0",
+    "motion": "14.14.0",
+    "next": "16.4.6",
     "playwright-core": "1.65.1",
     "react": "19.2.5",
     "react-dom": "19.2.5",
+    "shiki": "4.6.0",
     "typescript": "5.9.3"
   }
 }

@@ -4,8 +4,8 @@ import { test } from "node:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { z } from "zod"
-import { createFieldRegistry, defineField, parseFormDocument } from "react-studio-kit"
-import { FormRenderer, builtInFields } from "react-studio-kit/renderer"
+import { createFieldRegistry, defineField, parseFormDocument } from "form-studio-kit"
+import { FormRenderer, builtInFields } from "form-studio-kit/renderer"
 import { resolveFields, submitFields, validateFields } from "../dist/renderer/submission.js"
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/team-onboarding.json", import.meta.url), "utf8"))

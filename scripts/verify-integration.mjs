@@ -13,7 +13,7 @@ const fixture = join(root, "tests", "integration", "app")
 const { values: options } = parseArgs({
   options: { browser: { type: "boolean" }, tarball: { type: "string" } },
 })
-const temp = mkdtempSync(join(tmpdir(), "react-studio-kit-consumer-"))
+const temp = mkdtempSync(join(tmpdir(), "form-studio-kit-consumer-"))
 const app = join(temp, "app")
 const npmCli = process.env.npm_execpath
 
@@ -33,7 +33,7 @@ async function buildBrowserApp(name, component, includeStyles = false) {
       contents: [
         'import { createRoot } from "react-dom/client"',
         `import { ${component} } from "./${name}-app.tsx"`,
-        ...(includeStyles ? ['import "react-studio-kit/editor/styles.css"'] : []),
+        ...(includeStyles ? ['import "form-studio-kit/editor/styles.css"'] : []),
         `createRoot(document.getElementById("root")).render(<${component} />)`,
       ].join("\n"),
       resolveDir: app,
@@ -59,8 +59,8 @@ function javascript(result) {
 
 function assertRendererIsolation(result) {
   const modules = Object.keys(result.metafile.inputs).map(input => input.replaceAll("\\", "/"))
-  assert.ok(modules.some(input => input.includes("react-studio-kit/dist/renderer/")))
-  assert.ok(!modules.some(input => /react-studio-kit\/(dist|src)\/editor\//.test(input)),
+  assert.ok(modules.some(input => input.includes("form-studio-kit/dist/renderer/")))
+  assert.ok(!modules.some(input => /form-studio-kit\/(dist|src)\/editor\//.test(input)),
     "Renderer-only consumer included code or styles from the editor.")
   assert.ok(!modules.some(input => /node_modules\/(?:@dnd-kit\/|react-dnd\/|@hello-pangea\/dnd\/|sortablejs\/)/.test(input)),
     "Renderer-only consumer included a drag-and-drop library.")
@@ -79,10 +79,12 @@ function reportSize(name, result) {
 }
 
 function verifyInstalledPackage() {
-  const installed = join(app, "node_modules", "react-studio-kit")
+  const installed = join(app, "node_modules", "form-studio-kit")
   const manifest = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"))
   assert.equal(manifest.license, "MIT")
-  assert.deepEqual(readdirSync(installed).sort(), ["LICENSE", "README.md", "dist", "package.json"])
+  assert.deepEqual(readdirSync(installed).sort(), ["LICENSE", "README.md", "dist", "package.json", "website"])
+  assert.deepEqual(readdirSync(join(installed, "website")), ["public"])
+  assert.deepEqual(readdirSync(join(installed, "website", "public")), ["form-studio-kit.svg"])
   assert.deepEqual(Object.keys(manifest.exports).sort(), [".", "./editor", "./editor/styles.css", "./renderer"])
   assert.equal(manifest.types, manifest.exports["."].types)
 
@@ -125,7 +127,7 @@ try {
     buildBrowserApp("editor", "EditorApp", true),
   ])
   assertRendererIsolation(renderer)
-  assert.ok(Object.keys(editor.metafile.inputs).some(input => input.includes("react-studio-kit/dist/editor/")))
+  assert.ok(Object.keys(editor.metafile.inputs).some(input => input.includes("form-studio-kit/dist/editor/")))
   assert.ok(editor.outputFiles.some(file => file.path.endsWith(".css") && file.contents.length > 0),
     "The editor stylesheet was removed from the consumer bundle.")
   console.log("Renderer-only dependency graph excludes the editor and drag-and-drop libraries.")

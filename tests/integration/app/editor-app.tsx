@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { FormEditor } from "react-studio-kit/editor"
-import type { FormDocument } from "react-studio-kit"
+import { FormEditor } from "form-studio-kit/editor"
+import type { FormDocument } from "form-studio-kit"
 import { onboarding, registry } from "./onboarding.js"
 
 export function EditorApp() {

@@ -83,7 +83,7 @@ async function verifyRenderer(page, bundle) {
 }
 
 export async function verifyBrowser({ renderer, editor, stylesheet }) {
-  const channel = process.env.RSK_BROWSER_CHANNEL
+  const channel = process.env.FSK_BROWSER_CHANNEL
   const browser = await chromium.launch(channel ? { channel } : {})
   try {
     const editorPage = await browser.newPage()

@@ -1,9 +1,9 @@
 import { Component, createElement } from "react"
 import { z } from "zod"
-import { createFieldRegistry, defineField, exportFormDocument, importFormDocument, parseFormDocument } from "react-studio-kit"
-import type { FieldComponentProps } from "react-studio-kit"
-import { FormEditor } from "react-studio-kit/editor"
-import { FormRenderer } from "react-studio-kit/renderer"
+import { createFieldRegistry, defineField, exportFormDocument, importFormDocument, parseFormDocument } from "form-studio-kit"
+import type { FieldComponentProps } from "form-studio-kit"
+import { FormEditor } from "form-studio-kit/editor"
+import { FormRenderer } from "form-studio-kit/renderer"
 
 const rating = defineField({
   label: "Rating",
