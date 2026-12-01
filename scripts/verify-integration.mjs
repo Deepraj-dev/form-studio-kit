@@ -1,14 +1,18 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { cpSync, mkdtempSync, rmSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { parseArgs } from "node:util"
 import { gzipSync } from "node:zlib"
 import { build } from "esbuild"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const fixture = join(root, "tests", "integration", "app")
+const { values: options } = parseArgs({
+  options: { browser: { type: "boolean" }, tarball: { type: "string" } },
+})
 const temp = mkdtempSync(join(tmpdir(), "react-studio-kit-consumer-"))
 const app = join(temp, "app")
 const npmCli = process.env.npm_execpath
@@ -74,16 +78,36 @@ function reportSize(name, result) {
   }
 }
 
+function verifyInstalledPackage() {
+  const installed = join(app, "node_modules", "react-studio-kit")
+  const manifest = JSON.parse(readFileSync(join(installed, "package.json"), "utf8"))
+  assert.equal(manifest.license, "MIT")
+  assert.deepEqual(readdirSync(installed).sort(), ["LICENSE", "README.md", "dist", "package.json"])
+  assert.deepEqual(Object.keys(manifest.exports).sort(), [".", "./editor", "./editor/styles.css", "./renderer"])
+  assert.equal(manifest.types, manifest.exports["."].types)
+
+  for (const [entry, targets] of Object.entries(manifest.exports)) {
+    for (const target of Object.values(targets)) {
+      assert.ok(target.startsWith("./dist/") && existsSync(join(installed, target)), `Missing packed target for ${entry}: ${target}`)
+    }
+  }
+}
+
 try {
   cpSync(fixture, app, { recursive: true })
-  const [packed] = JSON.parse(npm(root, ["pack", "--silent", "--json", "--pack-destination", temp], true))
+  let tarball = options.tarball && resolve(root, options.tarball)
+  if (!tarball) {
+    const [packed] = JSON.parse(npm(root, ["pack", "--silent", "--json", "--pack-destination", temp], true))
+    tarball = join(temp, packed.filename)
+  }
   npm(app, ["ci", "--ignore-scripts", "--no-audit", "--no-fund"])
-  npm(app, ["install", "--no-save", "--package-lock=false", "--ignore-scripts", "--no-audit", "--no-fund", join(temp, packed.filename)])
+  npm(app, ["install", "--no-save", "--package-lock=false", "--ignore-scripts", "--no-audit", "--no-fund", tarball])
+  verifyInstalledPackage()
 
-  execFileSync(process.execPath, [join(root, "node_modules", "typescript", "bin", "tsc"), "-p", join(app, "tsconfig.json")], {
-    cwd: app,
-    stdio: "inherit",
-  })
+  const tsc = join(root, "node_modules", "typescript", "bin", "tsc")
+  for (const settings of [[], ["--module", "ESNext", "--moduleResolution", "Bundler"]]) {
+    execFileSync(process.execPath, [tsc, "-p", join(app, "tsconfig.json"), ...settings], { cwd: app, stdio: "inherit" })
+  }
   await build({
     absWorkingDir: app,
     entryPoints: ["smoke.tsx"],
@@ -102,10 +126,12 @@ try {
   ])
   assertRendererIsolation(renderer)
   assert.ok(Object.keys(editor.metafile.inputs).some(input => input.includes("react-studio-kit/dist/editor/")))
+  assert.ok(editor.outputFiles.some(file => file.path.endsWith(".css") && file.contents.length > 0),
+    "The editor stylesheet was removed from the consumer bundle.")
   console.log("Renderer-only dependency graph excludes the editor and drag-and-drop libraries.")
   console.table([reportSize("Renderer only", renderer), reportSize("Editor and preview", editor)])
 
-  if (process.argv.includes("--browser")) {
+  if (options.browser) {
     const { verifyBrowser } = await import("../tests/integration/browser.mjs")
     await verifyBrowser({
       renderer: javascript(renderer).text,

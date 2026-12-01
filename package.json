@@ -3,9 +3,27 @@
   "version": "0.1.0",
   "description": "An embeddable, schema-driven form builder SDK for React.",
   "license": "MIT",
+  "author": "Deepraj Dey",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Deepraj-dev/react-studio-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Deepraj-dev/react-studio-kit/issues"
+  },
+  "homepage": "https://github.com/Deepraj-dev/react-studio-kit#readme",
+  "keywords": [
+    "react",
+    "typescript",
+    "form-builder",
+    "form-editor",
+    "schema-driven",
+    "zod"
+  ],
   "type": "module",
+  "types": "./dist/index.d.ts",
   "sideEffects": [
-    "./src/editor/styles.css"
+    "./dist/editor/styles.css"
   ],
   "exports": {
     ".": {
@@ -20,14 +38,19 @@
       "types": "./dist/editor/index.d.ts",
       "import": "./dist/editor/index.js"
     },
-    "./editor/styles.css": "./src/editor/styles.css"
+    "./editor/styles.css": {
+      "types": "./dist/editor/styles.d.ts",
+      "default": "./dist/editor/styles.css"
+    }
   },
   "files": [
-    "dist",
-    "src/editor/styles.css"
+    "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs",
     "test": "npm run build && tsc -p tsconfig.test.json && node --test tests/*.test.mjs",
     "prepack": "npm run build",
     "test:integration": "node scripts/verify-integration.mjs",

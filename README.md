@@ -2,43 +2,22 @@
 
 React Studio Kit is a TypeScript SDK for embedding a visual form builder in React. The visual editor builds versioned form documents that you can save and pass to the standalone renderer.
 
-## Develop locally
+## Install
 
-Use Node.js 24 and npm.
-
-```sh
-npm ci
-npm test
-npm run build
-```
-
-### Integration and performance checks
+Use React 18 or 19 and an ES module-aware bundler. The package includes TypeScript declarations.
 
 ```sh
-npm ci
-npm test
-npm run test:integration
-npm run benchmark
-npx playwright-core install chromium
-npm run test:integration -- --browser
+npm install react-studio-kit
 ```
 
-The integration check packs the current SDK, installs it in a separate React app with its own lockfile, type-checks and renders both entry points, and inspects the production bundle's dependency graph. The optional browser check exercises keyboard moves within and across sections, focus restoration, undo and redo, and custom-field validation and submission. GitHub Actions is configured to run the browser check.
+To try a local release tarball, run `npm install ./react-studio-kit-0.1.0.tgz` in your React app. Add `zod@^4` as a direct dependency when defining custom schemas.
 
-Production consumer bundles measured with esbuild 0.27.3 and React 19.2.5. The JS totals include React, Zod, and the consumer's custom field. Gzip sizes use level 9.
-
-| Consumer entry | JS bytes | Gzipped JS bytes | CSS bytes | Gzipped CSS bytes |
-| --- | ---: | ---: | ---: | ---: |
-| Renderer only | 534,453 | 129,434 | 0 | 0 |
-| Editor and preview | 557,443 | 136,109 | 4,405 | 1,343 |
-
-Editing benchmarks ran on an Apple M4 with Node 24.21.0. Each case used 40 warmup iterations and 200 measured iterations. The forms use five sections and conditional fields. These timings cover the SDK's document operations. Browser rendering and paint are outside the measurement.
-
-| Fields | Property edit p50 / p95 | Cross-section move p50 / p95 |
-| ---: | ---: | ---: |
-| 100 | 0.087 / 0.134 ms | 0.005 / 0.008 ms |
-| 500 | 0.378 / 0.449 ms | 0.018 / 0.021 ms |
-| 1,000 | 0.760 / 0.926 ms | 0.032 / 0.041 ms |
+| Entry point | Use |
+| --- | --- |
+| `react-studio-kit` | Form types, registries, validation, and versioned JSON import and export |
+| `react-studio-kit/renderer` | Render saved forms and receive submitted values |
+| `react-studio-kit/editor` | Embed the visual editor and live preview |
+| `react-studio-kit/editor/styles.css` | Import the editor stylesheet in the host app |
 
 ## Embed the form editor
 
@@ -204,6 +183,53 @@ Use `createId()` when creating a document or field. It uses Web Crypto and requi
 
 To render custom and built-in fields together, create a registry with `createFieldRegistry({ ...builtInFields, rating })`, where `rating` is your field definition. Use it for both `parseFormDocument` and the renderer's `registry` prop. A field definition can supply a pure `getDefaultValue(config)` function and a pure `validate(value, config)` function. Return a user-facing error string or `undefined` from `validate`. Pass the generated `inputId` and accessibility props to the custom control so the renderer can label it and focus it when validation fails.
 
+## Develop locally
+
+Use Node.js 24 and npm.
+
+```sh
+npm ci
+npm test
+npm run build
+```
+
+### Integration and performance checks
+
+```sh
+npm ci
+npm test
+npm run test:integration
+npm run benchmark
+npx playwright-core install chromium
+npm run test:integration -- --browser
+```
+
+The integration check packs the current SDK, installs it in a separate React app with its own lockfile, type-checks and renders both entry points, and inspects the production bundle's dependency graph. The optional browser check exercises keyboard moves within and across sections, focus restoration, undo and redo, and custom-field validation and submission. GitHub Actions is configured to run the browser check.
+
+Production consumer bundles measured with esbuild 0.27.3 and React 19.2.5. The JS totals include React, Zod, and the consumer's custom field. Gzip sizes use level 9.
+
+| Consumer entry | JS bytes | Gzipped JS bytes | CSS bytes | Gzipped CSS bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Renderer only | 534,453 | 129,434 | 0 | 0 |
+| Editor and preview | 557,443 | 136,109 | 4,405 | 1,343 |
+
+Editing benchmarks ran on an Apple M4 with Node 24.21.0. Each case used 40 warmup iterations and 200 measured iterations. The forms use five sections and conditional fields. These timings cover the SDK's document operations. Browser rendering and paint are outside the measurement.
+
+| Fields | Property edit p50 / p95 | Cross-section move p50 / p95 |
+| ---: | ---: | ---: |
+| 100 | 0.087 / 0.134 ms | 0.005 / 0.008 ms |
+| 500 | 0.378 / 0.449 ms | 0.018 / 0.021 ms |
+| 1,000 | 0.760 / 0.926 ms | 0.032 / 0.041 ms |
+
+### Check a release tarball
+
+```sh
+npm pack
+npm run test:integration -- --tarball ./react-studio-kit-0.1.0.tgz
+```
+
+The check installs the exact archive into a clean React app. It verifies the public exports, editor stylesheet, and TypeScript declarations with NodeNext and Bundler resolution, then renders both entry points.
+
 ## License
 
-MIT
+[MIT](LICENSE)
