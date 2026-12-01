@@ -1,5 +1,6 @@
 import { createId, FORM_SCHEMA_VERSION, parseFormDocument } from "../document.js"
 import type { FormDocument, FormField } from "../document.js"
+import { groupFields } from "../layout.js"
 import type { FieldRegistry, JsonObject } from "../registry.js"
 
 export function createFormDocument(title = "Untitled form"): FormDocument {
@@ -25,15 +26,36 @@ function uniqueName(fields: readonly FormField[], preferredName: string): string
   return `${base}-${suffix}`
 }
 
-export function addField(document: FormDocument, type: string, label: string, config: JsonObject) {
+export function addField(document: FormDocument, type: string, label: string, config: JsonObject, sectionId?: string) {
   const field: FormField = {
     id: createId(),
     name: uniqueName(document.fields, type),
     label,
     type,
     config: structuredClone(config),
+    ...(sectionId === undefined ? {} : { sectionId }),
   }
   return { document: { ...document, fields: [...document.fields, field] }, selectedId: field.id }
+}
+
+export function addSection(document: FormDocument) {
+  const sections = document.sections ?? []
+  const id = createId()
+  const section = { id, title: `Section ${sections.length + 1}` }
+  return { document: { ...document, sections: [...sections, section] }, sectionId: id }
+}
+
+export function removeSection(document: FormDocument, id: string): FormDocument {
+  const fields = document.fields.filter(field => field.sectionId !== id)
+  const released = document.fields.filter(field => field.sectionId === id).map(field => {
+    const { sectionId: _, ...unsectioned } = field
+    return unsectioned
+  })
+  return {
+    ...document,
+    sections: document.sections?.filter(section => section.id !== id),
+    fields: [...fields, ...released],
+  }
 }
 
 export function duplicateField(document: FormDocument, id: string) {
@@ -54,12 +76,12 @@ export function duplicateField(document: FormDocument, id: string) {
 }
 
 export function deleteField(document: FormDocument, id: string) {
-  const fields = document.fields.slice()
-  const index = fields.findIndex(field => field.id === id)
+  const visible = groupFields(document).flatMap(group => group.fields)
+  const index = visible.findIndex(field => field.id === id)
   if (index < 0) return undefined
 
-  fields.splice(index, 1)
-  return { document: { ...document, fields }, selectedId: (fields[index] ?? fields[index - 1])?.id }
+  const fields = document.fields.filter(field => field.id !== id)
+  return { document: { ...document, fields }, selectedId: (visible[index + 1] ?? visible[index - 1])?.id }
 }
 
 export function updateField(document: FormDocument, draft: FormField, registry: FieldRegistry) {

@@ -38,14 +38,14 @@ test("blocks an invalid onboarding submission and delivers typed values after co
   const drafts = new Map([["work-email", { type: "email", value: "invalid" }]])
   const submissions = []
   const onSubmit = values => submissions.push(values)
-  const invalidFields = resolveFields(result.document, builtInFields, drafts)
+  const invalidFields = resolveFields(result.document.fields, builtInFields, drafts)
 
   assert.deepEqual([...validateFields(invalidFields)], [["work-email", "Enter a valid email address."]])
   assert.equal(submitFields(invalidFields, onSubmit), "work-email")
   assert.deepEqual(submissions, [])
 
   drafts.set("work-email", { type: "email", value: "avery@example.com" })
-  assert.equal(submitFields(resolveFields(result.document, builtInFields, drafts), onSubmit), undefined)
+  assert.equal(submitFields(resolveFields(result.document.fields, builtInFields, drafts), onSubmit), undefined)
   assert.deepEqual(submissions, [{
     fullName: "Avery Patel",
     workEmail: "avery@example.com",

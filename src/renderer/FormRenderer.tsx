@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import type { FormDocument } from "../document.js"
+import { groupFields } from "../layout.js"
 import type { FieldRegistry } from "../registry.js"
 import { builtInFields } from "./fields.js"
 import { resolveFields, submitFields, validateFields } from "./submission.js"
@@ -26,7 +27,11 @@ function FormInstance({ document, registry = builtInFields, onSubmit, submitLabe
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [drafts, setDrafts] = useState<ReadonlyMap<string, FieldDraft>>(() => new Map())
   const [failure, setFailure] = useState<{ inputId: string } | null>(null)
-  const fields = resolveFields(document, registry, drafts)
+  const groups = groupFields(document).map(group => ({
+    section: group.section,
+    fields: resolveFields(group.fields, registry, drafts),
+  }))
+  const fields = groups.flatMap(group => group.fields)
   const errors = failure ? validateFields(fields) : undefined
 
   useEffect(() => {
@@ -44,29 +49,36 @@ function FormInstance({ document, registry = builtInFields, onSubmit, submitLabe
     setFailure(invalidId === undefined ? null : { inputId: `${formId}-field-${invalidId}` })
   }
 
+  function renderField({ field, definition, value }: (typeof fields)[number]) {
+    const Field = definition.component
+    const inputId = `${formId}-field-${field.id}`
+    const error = errors?.get(field.id)
+    const errorId = error ? `${inputId}-error` : undefined
+
+    return (
+      <div key={field.id}>
+        <label htmlFor={inputId}>{field.label}{field.required && <span aria-hidden="true"> *</span>}</label>
+        <Field config={field.config} inputId={inputId} name={field.name}
+          value={value} required={field.required ?? false} invalid={error !== undefined}
+          {...(errorId ? { errorId } : {})}
+          onChange={nextValue => setDrafts(previous => new Map(previous).set(field.id, {
+            type: field.type, value: nextValue,
+          }))} />
+        {error && <p id={errorId}>{error}</p>}
+      </div>
+    )
+  }
+
   return (
     <form aria-labelledby={titleId} noValidate onSubmit={submit}>
       <h2 ref={titleRef} id={titleId} tabIndex={-1}>{document.title}</h2>
       {errors && errors.size > 0 && <p role="alert">Review the fields with errors and submit again.</p>}
-      {fields.map(({ field, definition, value }) => {
-        const Field = definition.component
-        const inputId = `${formId}-field-${field.id}`
-        const error = errors?.get(field.id)
-        const errorId = error ? `${inputId}-error` : undefined
-
-        return (
-          <div key={field.id}>
-            <label htmlFor={inputId}>{field.label}{field.required && <span aria-hidden="true"> *</span>}</label>
-            <Field config={field.config} inputId={inputId} name={field.name}
-              value={value} required={field.required ?? false} invalid={error !== undefined}
-              {...(errorId ? { errorId } : {})}
-              onChange={nextValue => setDrafts(previous => new Map(previous).set(field.id, {
-                type: field.type, value: nextValue,
-              }))} />
-            {error && <p id={errorId}>{error}</p>}
-          </div>
-        )
-      })}
+      {groups.map(({ section, fields }) => section && fields.length > 0 ? (
+        <fieldset key={section.id}>
+          <legend>{section.title}</legend>
+          {fields.map(renderField)}
+        </fieldset>
+      ) : fields.map(renderField))}
       <button type="submit">{submitLabel}</button>
     </form>
   )

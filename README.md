@@ -34,6 +34,10 @@ export function OnboardingEditor() {
 
 Add a field from the palette and select it on the canvas to edit its label, submission name, required status, and type-specific properties. The host owns the saved document and receives each valid edit via `onChange`. The panel keeps invalid edits available for correction while the preview continues to show the last valid document. Answers typed in the preview stay in the renderer.
 
+Use **Add section** to group fields. Choose **Add fields to** in the palette to add directly to a section, or drag a field by its reorder handle. To reorder with the keyboard, focus the handle, press **Space** or **Enter** to pick up the field, and use **Up** or **Down** to choose a position. The arrow keys can cross section boundaries. Press **Space** or **Enter** to drop, or **Escape** to cancel. Focus returns to the moved field's handle after a drop.
+
+Removing a section moves its fields to the end of **Unsectioned fields**. The canvas and renderer display unsectioned fields first, then named sections in document order. Existing flat documents remain valid under schema version 1.
+
 The editor and renderer both use the built-in registry by default. To include custom fields, pass the same extended registry to the editor, document parser, and renderer. A custom definition can provide `initialConfig` to supply values required by its schema when a field is added from the palette. A schema that accepts `{}` can omit `initialConfig`.
 
 ## Render a saved form

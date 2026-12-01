@@ -1,4 +1,4 @@
-import type { FormDocument, FormField } from "../document.js"
+import type { FormField } from "../document.js"
 import { getRegistryEntry } from "../registry.js"
 import type { FieldDefinition, FieldRegistry, FieldValue, JsonObject } from "../registry.js"
 
@@ -16,11 +16,11 @@ interface ResolvedField {
 }
 
 export function resolveFields(
-  document: FormDocument,
+  fields: readonly FormField[],
   registry: FieldRegistry,
   drafts: ReadonlyMap<string, FieldDraft>,
 ): ResolvedField[] {
-  return document.fields.map(field => {
+  return fields.map(field => {
     const entry = getRegistryEntry(registry, field.type)
     if (!entry) throw new Error(`Missing field type "${field.type}" in the renderer registry.`)
 

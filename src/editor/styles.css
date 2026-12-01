@@ -96,3 +96,45 @@
 .rsk-editor__preview form { max-width: 34rem; }
 .rsk-editor__preview label { display: block; }
 .rsk-editor__preview button[type="submit"] { justify-self: start; color: #fff; background: var(--rsk-accent); }
+
+.rsk-editor__canvas { display: grid; gap: .75rem; margin-top: 1rem; }
+.rsk-editor__canvas > button { justify-self: start; }
+.rsk-editor__group { min-width: 0; margin: 0; padding: .75rem; border: 1px solid var(--rsk-line); border-radius: .6rem; }
+.rsk-editor__group h3 { margin: 0; font-size: 1rem; }
+.rsk-editor__section-header { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.rsk-editor__section-header label { flex: 1 1 8rem; }
+.rsk-editor__section-header p { flex-basis: 100%; }
+.rsk-editor__field { display: flex; gap: .4rem; }
+.rsk-editor__field > button:first-child { min-width: 0; }
+.rsk-editor__field > button:first-child span { overflow-wrap: anywhere; }
+.rsk-editor__list .rsk-editor__handle {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  flex: none;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.rsk-editor__handle[aria-pressed="true"] { cursor: grabbing; }
+.rsk-editor__drop-end {
+  min-height: 1.75rem;
+  padding: .35rem .5rem;
+  border-radius: .35rem;
+  font-size: .875rem;
+  color: var(--rsk-muted);
+}
+.rsk-editor__field[data-rsk-target], .rsk-editor__drop-end[data-rsk-target] {
+  box-shadow: 0 -.2rem 0 var(--rsk-accent);
+}
+.rsk-editor__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rsk-editor__preview form fieldset { display: grid; gap: .65rem; }

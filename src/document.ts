@@ -52,8 +52,11 @@ const fieldSchema = z.strictObject({
   name: submissionName,
   label: nonBlank,
   required: z.boolean().optional(),
+  sectionId: stableId.optional(),
   config: configSchema,
 })
+
+const sectionSchema = z.strictObject({ id: stableId, title: nonBlank })
 
 const documentSchema = z.strictObject({
   schemaVersion: z.literal(FORM_SCHEMA_VERSION, {
@@ -61,6 +64,7 @@ const documentSchema = z.strictObject({
   }),
   id: stableId,
   title: nonBlank,
+  sections: z.array(sectionSchema).optional(),
   fields: z.array(fieldSchema),
 })
 
@@ -74,10 +78,13 @@ export type FormField<Registry extends FieldRegistry = FieldRegistry> = {
   }
 }[FieldType<Registry>]
 
+export type FormSection = z.infer<typeof sectionSchema>
+
 export interface FormDocument<Registry extends FieldRegistry = FieldRegistry> {
   schemaVersion: typeof FORM_SCHEMA_VERSION
   id: string
   title: string
+  sections?: FormSection[] | undefined
   fields: FormField<Registry>[]
 }
 
@@ -110,16 +117,29 @@ export function parseFormDocument<Registry extends FieldRegistry>(
   if (!result.success) return { success: false, issues: formatIssues(result.error.issues) }
 
   const issues: DocumentIssue[] = []
-  const fieldIds = new Set([result.data.id])
+  const ids = new Set([result.data.id])
+  const sectionIds = new Set<string>()
   const fieldNames = new Set<string>()
   const fields: FormField<Registry>[] = []
 
+  for (const [index, section] of (result.data.sections ?? []).entries()) {
+    if (ids.has(section.id)) {
+      issues.push({ path: ["sections", index, "id"], message: `Duplicate ID "${section.id}"` })
+    }
+    ids.add(section.id)
+    sectionIds.add(section.id)
+  }
+
   for (const [index, field] of result.data.fields.entries()) {
     const path = ["fields", index]
-    if (fieldIds.has(field.id)) {
+    if (ids.has(field.id)) {
       issues.push({ path: [...path, "id"], message: `Duplicate ID "${field.id}"` })
     }
-    fieldIds.add(field.id)
+    ids.add(field.id)
+
+    if (field.sectionId !== undefined && !sectionIds.has(field.sectionId)) {
+      issues.push({ path: [...path, "sectionId"], message: `Unknown section "${field.sectionId}"` })
+    }
 
     if (fieldNames.has(field.name)) {
       issues.push({ path: [...path, "name"], message: `Duplicate submission name "${field.name}"` })

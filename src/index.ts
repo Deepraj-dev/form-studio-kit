@@ -1,5 +1,5 @@
 export { FORM_SCHEMA_VERSION, createId, parseFormDocument } from "./document.js"
-export type { DocumentIssue, DocumentParseResult, FormDocument, FormField } from "./document.js"
+export type { DocumentIssue, DocumentParseResult, FormDocument, FormField, FormSection } from "./document.js"
 export { createFieldRegistry, defineField } from "./registry.js"
 export type {
   EditableProperties,

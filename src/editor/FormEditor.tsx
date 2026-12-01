@@ -3,12 +3,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { parseFormDocument } from "../document.js"
 import type { FormDocument } from "../document.js"
-import { getRegistryEntry } from "../registry.js"
+import { groupFields } from "../layout.js"
 import type { FieldRegistry } from "../registry.js"
 import { builtInFields, FormRenderer } from "../renderer/index.js"
 import type { SubmittedValues } from "../renderer/index.js"
 import { addField, deleteField, duplicateField, getPalette } from "./document-edits.js"
 import { FieldProperties } from "./FieldProperties.js"
+import { FieldCanvas } from "./FieldCanvas.js"
 
 export interface FormEditorProps {
   document: FormDocument
@@ -31,8 +32,11 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
   const [focusRequest, setFocusRequest] = useState<{ fieldId: string | undefined }>()
   const [titleDraft, setTitleDraft] = useState<{ source: string; value: string }>()
   const [paletteError, setPaletteError] = useState<string>()
+  const [destinationSection, setDestinationSection] = useState("")
   const [submitted, setSubmitted] = useState<FormDocument>()
-  const selected = document.fields.find(field => field.id === selectedId) ?? document.fields[0]
+  const selected = document.fields.find(field => field.id === selectedId)
+    ?? groupFields(document).find(group => group.fields.length > 0)?.fields[0]
+  const addToSection = document.sections?.some(section => section.id === destinationSection) ? destinationSection : ""
   const invalidTitle = titleDraft?.source === document.title ? titleDraft : undefined
 
   useEffect(() => {
@@ -51,7 +55,7 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
 
   function create(item: (typeof palette)[number]) {
     if (!item.config) return
-    const change = addField(document, item.type, item.label, item.config)
+    const change = addField(document, item.type, item.label, item.config, addToSection || undefined)
     const result = parseFormDocument(change.document, registry)
     if (!result.success) {
       setPaletteError(result.issues.map(issue => issue.message).join(" "))
@@ -78,6 +82,15 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
         <section ref={paletteRef} className="rsk-editor__panel" aria-labelledby={`${id}-palette`}>
           <h2 id={`${id}-palette`}>Field palette</h2>
           {palette.length === 0 && <p>No field types are registered.</p>}
+          {Boolean(document.sections?.length) && (
+            <label>
+              Add fields to
+              <select value={addToSection} onChange={event => setDestinationSection(event.currentTarget.value)}>
+                <option value="">Unsectioned fields</option>
+                {document.sections?.map(section => <option key={section.id} value={section.id}>{section.title}</option>)}
+              </select>
+            </label>
+          )}
           <ul className="rsk-editor__list">
             {palette.map(item => (
               <li key={item.type}>
@@ -99,21 +112,11 @@ function EditorInstance({ document, onChange, registry = builtInFields, onPrevie
           </label>
           {invalidTitle && <p id={`${id}-title-error`} role="alert" className="rsk-editor__errors">Enter a form title.</p>}
           {document.fields.length === 0 && <p>Choose a field from the palette to start your form.</p>}
-          <ol className="rsk-editor__list">
-            {document.fields.map(field => (
-              <li key={field.id}>
-                <button type="button" aria-pressed={field.id === selected?.id}
-                  ref={element => {
-                    if (element) fieldButtons.current.set(field.id, element)
-                    else fieldButtons.current.delete(field.id)
-                  }}
-                  onClick={() => setSelectedId(field.id)}>
-                  <span>{field.label}</span>
-                  <small>{getRegistryEntry(registry, field.type)?.label ?? field.type}</small>
-                </button>
-              </li>
-            ))}
-          </ol>
+          <FieldCanvas document={document} registry={registry} selectedId={selected?.id} onChange={onChange}
+            onSelect={setSelectedId} registerFieldButton={(fieldId, button) => {
+              if (button) fieldButtons.current.set(fieldId, button)
+              else fieldButtons.current.delete(fieldId)
+            }} />
         </section>
 
         <section className="rsk-editor__panel" aria-labelledby={`${id}-properties`}>
