@@ -12,6 +12,34 @@ npm test
 npm run build
 ```
 
+### Integration and performance checks
+
+```sh
+npm ci
+npm test
+npm run test:integration
+npm run benchmark
+npx playwright-core install chromium
+npm run test:integration -- --browser
+```
+
+The integration check packs the current SDK, installs it in a separate React app with its own lockfile, type-checks and renders both entry points, and inspects the production bundle's dependency graph. The optional browser check exercises keyboard moves within and across sections, focus restoration, undo and redo, and custom-field validation and submission. GitHub Actions is configured to run the browser check.
+
+Production consumer bundles measured with esbuild 0.27.3 and React 19.2.5. The JS totals include React, Zod, and the consumer's custom field. Gzip sizes use level 9.
+
+| Consumer entry | JS bytes | Gzipped JS bytes | CSS bytes | Gzipped CSS bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Renderer only | 534,453 | 129,434 | 0 | 0 |
+| Editor and preview | 557,443 | 136,109 | 4,405 | 1,343 |
+
+Editing benchmarks ran on an Apple M4 with Node 24.21.0. Each case used 40 warmup iterations and 200 measured iterations. The forms use five sections and conditional fields. These timings cover the SDK's document operations. Browser rendering and paint are outside the measurement.
+
+| Fields | Property edit p50 / p95 | Cross-section move p50 / p95 |
+| ---: | ---: | ---: |
+| 100 | 0.087 / 0.134 ms | 0.005 / 0.008 ms |
+| 500 | 0.378 / 0.449 ms | 0.018 / 0.021 ms |
+| 1,000 | 0.760 / 0.926 ms | 0.032 / 0.041 ms |
+
 ## Embed the form editor
 
 ```tsx
