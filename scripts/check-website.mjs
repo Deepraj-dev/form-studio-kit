@@ -3,6 +3,7 @@ import { existsSync, readFileSync, statSync } from "node:fs"
 import { extname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
+import { runInNewContext } from "node:vm"
 import ts from "typescript"
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants.js"
 import config, { pagesBasePath, repositoryUrl } from "../website/next.config.mjs"
@@ -57,6 +58,22 @@ for (const { path, title, anchor } of routes) {
   const html = readFileSync(file, "utf8")
   assert.ok(html.includes(title), `Missing content for ${path}`)
   assert.ok(html.includes(`href="${icon}"`), `Missing base-path icon reference for ${path}`)
+  const theme = html.match(/<script id="site-theme">([\s\S]*?)<\/script>/)?.[1]
+  assert.ok(theme && html.indexOf('id="site-theme"') < html.indexOf("<body"), `Missing pre-paint theme script on ${path}`)
+  assert.ok(html.includes('class="theme-toggle"'), `Missing theme switch on ${path}`)
+  for (const [saved, systemDark, expected] of [[null, true, "dark"], ["dark", false, "dark"], ["light", true, "light"], ["invalid", false, "light"], [undefined, true, "dark"]]) {
+    const dataset = {}
+    runInNewContext(theme, {
+      localStorage: { getItem(key) {
+        assert.equal(key, "form-studio-kit-theme")
+        if (saved === undefined) throw new Error("Storage unavailable")
+        return saved
+      } },
+      matchMedia: () => ({ matches: systemDark }),
+      document: { documentElement: { dataset } },
+    })
+    assert.equal(dataset.theme, expected, `Incorrect initial theme on ${path}`)
+  }
 
   for (const route of primaryRoutes) {
     assert.ok(html.includes(`href="${base}${route.path}"`), `Missing navigation target ${base}${route.path} on ${path}`)
@@ -161,6 +178,22 @@ if (options.browser) {
         : route.fulfill({ status: 404 })
     }
     await page.route(`${origin}/**`, pageRoute)
+
+    await page.emulateMedia({ colorScheme: "dark" })
+    await page.goto(origin + base + "/docs/")
+    const lightToggle = page.getByRole("button", { name: "Switch to light mode" })
+    await lightToggle.waitFor()
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "dark")
+    await lightToggle.press("Enter")
+    await page.getByRole("button", { name: "Switch to dark mode" }).waitFor()
+    await page.goto(origin + base + "/playground/")
+    assert.equal(await page.locator("html").getAttribute("data-theme"), "light")
+    await page.getByRole("button", { name: "Switch to dark mode" }).click()
+    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark")
+    const panel = page.locator(".fsk-editor__panel").first()
+    assert.equal(await panel.evaluate(element => getComputedStyle(element).backgroundColor), "rgb(28, 22, 43)")
+    await page.evaluate(() => localStorage.removeItem("form-studio-kit-theme"))
+    await page.emulateMedia({ colorScheme: "light" })
 
     const narrowPage = await browser.newPage({ isMobile: true, hasTouch: true, reducedMotion: "reduce" })
     try {
