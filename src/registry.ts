@@ -12,6 +12,9 @@ export interface FieldComponentProps<Config extends JsonObject> {
   name: string
   value: FieldValue
   onChange: (value: FieldValue) => void
+  required?: boolean
+  invalid?: boolean
+  errorId?: string
 }
 
 type PropertyControl<Value> =
@@ -33,6 +36,8 @@ export interface FieldDefinition<Config extends JsonObject> {
   configSchema: z.ZodType<Config>
   component: ComponentType<FieldComponentProps<Config>>
   editableProperties?: EditableProperties<Config>
+  getDefaultValue?: (config: Readonly<Config>) => FieldValue
+  validate?: (value: FieldValue, config: Readonly<Config>) => string | undefined
 }
 
 /** Infer the React component's configuration props from its runtime schema. */
@@ -48,9 +53,15 @@ type RegistryEntry = {
   readonly configSchema: z.ZodType<JsonObject>
   readonly component: JSXElementConstructor<never>
   readonly label: string
+  readonly getDefaultValue?: (config: never) => FieldValue
+  readonly validate?: (value: FieldValue, config: never) => string | undefined
 }
 
 export type FieldRegistry = Readonly<Record<string, RegistryEntry>>
+
+export function getRegistryEntry(registry: FieldRegistry, type: string): RegistryEntry | undefined {
+  return Object.hasOwn(registry, type) ? registry[type] : undefined
+}
 
 export function createFieldRegistry<const Definitions extends FieldRegistry>(
   definitions: Definitions,

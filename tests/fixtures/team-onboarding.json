@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "team-onboarding",
+  "title": "Team onboarding",
+  "fields": [
+    { "id": "full-name", "type": "text", "name": "fullName", "label": "Full name", "required": true,
+      "config": { "defaultValue": "Avery Patel" } },
+    { "id": "work-email", "type": "email", "name": "workEmail", "label": "Work email", "required": true,
+      "config": { "placeholder": "you@example.com" } },
+    { "id": "team-size", "type": "number", "name": "teamSize", "label": "Team size",
+      "config": { "defaultValue": 8, "min": 1, "max": 100 } },
+    { "id": "account-type", "type": "select", "name": "accountType", "label": "Account type",
+      "config": { "defaultValue": "business", "options": [
+        { "label": "Personal", "value": "personal" },
+        { "label": "Business", "value": "business" }
+      ] } },
+    { "id": "updates", "type": "checkbox", "name": "updates", "label": "Send product updates",
+      "config": { "defaultValue": true } },
+    { "id": "start-date", "type": "date", "name": "startDate", "label": "Start date",
+      "config": { "defaultValue": "2027-01-15" } }
+  ]
+}

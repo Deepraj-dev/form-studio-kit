@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { getRegistryEntry } from "./registry.js"
 import type { FieldRegistry, JsonObject, JsonValue } from "./registry.js"
 
 export const FORM_SCHEMA_VERSION = 1
@@ -50,6 +51,7 @@ const fieldSchema = z.strictObject({
   type: nonBlank,
   name: submissionName,
   label: nonBlank,
+  required: z.boolean().optional(),
   config: configSchema,
 })
 
@@ -124,7 +126,7 @@ export function parseFormDocument<Registry extends FieldRegistry>(
     }
     fieldNames.add(field.name)
 
-    const entry = Object.hasOwn(registry, field.type) ? registry[field.type] : undefined
+    const entry = getRegistryEntry(registry, field.type)
     if (!entry) {
       issues.push({ path: [...path, "type"], message: `Unregistered field type "${field.type}"` })
       continue

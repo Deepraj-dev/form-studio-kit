@@ -1,6 +1,6 @@
 # React Studio Kit
 
-React Studio Kit is a TypeScript SDK for embedding a visual form builder in React. Its first development stage provides the shared form document and field registry that the editor and renderer will use.
+React Studio Kit is a TypeScript SDK for embedding a visual form builder in React. The current development stage includes the versioned form document, typed field registry, and standalone form renderer.
 
 ## Develop locally
 
@@ -11,6 +11,32 @@ npm ci
 npm test
 npm run build
 ```
+
+## Render a saved form
+
+Parse the decoded JSON with the registry you plan to render with. The standalone entry point includes text, email, number, select, checkbox, and date fields.
+
+```tsx
+import { parseFormDocument } from "react-studio-kit"
+import { builtInFields, FormRenderer } from "react-studio-kit/renderer"
+import type { SubmittedValues } from "react-studio-kit/renderer"
+
+export function OnboardingForm({ savedDocument, onSubmit }: {
+  savedDocument: unknown
+  onSubmit: (values: SubmittedValues) => void
+}) {
+  const result = parseFormDocument(savedDocument, builtInFields)
+  if (!result.success) {
+    return <p role="alert">{result.issues.map(issue => issue.message).join(" ")}</p>
+  }
+
+  return <FormRenderer document={result.document} onSubmit={onSubmit} submitLabel="Continue" />
+}
+```
+
+Set `required: true` on a saved field to require an answer. The renderer focuses the first invalid control on submit and links each error to its control. For a required checkbox, the user must check the box.
+
+Each built-in field accepts an optional `config.defaultValue`. The callback receives values keyed by field name. Text and email produce strings, number produces a number or `null`, select produces an option string or `null`, checkbox produces a boolean, and date produces a `YYYY-MM-DD` string or `null`. Empty text and email produce `""`. The host app handles saving the submitted values.
 
 ## Register a custom field
 
@@ -26,10 +52,13 @@ const registry = createFieldRegistry({
     configSchema: z.strictObject({
       max: z.number().int().min(1),
     }),
-    component: ({ inputId, name, config, value, onChange }) => (
+    component: ({ inputId, name, config, value, onChange, required, invalid, errorId }) => (
       <input
         id={inputId}
         name={name}
+        required={required}
+        aria-invalid={invalid || undefined}
+        aria-describedby={errorId}
         type="range"
         min={1}
         max={config.max}
@@ -40,6 +69,7 @@ const registry = createFieldRegistry({
     editableProperties: {
       max: { label: "Maximum", control: "number" },
     },
+    getDefaultValue: () => 1,
   }),
 })
 
@@ -70,6 +100,8 @@ if (result.success) {
 Pass a decoded value from `JSON.parse` or `response.json()` to `parseFormDocument`. The SDK validates the document envelope and uses the selected registry entry's schema for each field's configuration. Each issue has a path and a message. Configuration schemas must accept and return JSON objects. If a schema normalizes configuration, its output must also be valid input when the form is opened again.
 
 Use `createId()` when creating a document or field. It uses Web Crypto and requires a secure context in browsers. Keep IDs unique within the document and preserve them through edits. Each field has a unique `name`, which becomes its submission key. Documents store component type keys and configuration. React components and editor property metadata stay in the registry.
+
+To render custom and built-in fields together, create a registry with `createFieldRegistry({ ...builtInFields, rating })`, where `rating` is your field definition. Use it for both `parseFormDocument` and the renderer's `registry` prop. A field definition can supply a pure `getDefaultValue(config)` function and a pure `validate(value, config)` function. Return a user-facing error string or `undefined` from `validate`. Pass the generated `inputId` and accessibility props to the custom control so the renderer can label it and focus it when validation fails.
 
 ## License
 
