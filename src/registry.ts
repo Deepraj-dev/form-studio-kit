@@ -17,11 +17,15 @@ export interface FieldComponentProps<Config extends JsonObject> {
   errorId?: string
 }
 
+type Option = { label: string; value: string }
+
 type PropertyControl<Value> =
   [Value] extends [never] ? never
-  : [Value] extends [string] ? "text"
+  : [Value] extends [string] ? "text" | "date"
   : [Value] extends [number] ? "number"
   : [Value] extends [boolean] ? "checkbox"
+  : [Value] extends [Option[]]
+    ? keyof Value[number] extends keyof Option ? "options" : never
   : never
 
 export type EditableProperties<Config extends JsonObject> = {
@@ -36,6 +40,7 @@ export interface FieldDefinition<Config extends JsonObject> {
   configSchema: z.ZodType<Config>
   component: ComponentType<FieldComponentProps<Config>>
   editableProperties?: EditableProperties<Config>
+  initialConfig?: Readonly<Config>
   getDefaultValue?: (config: Readonly<Config>) => FieldValue
   validate?: (value: FieldValue, config: Readonly<Config>) => string | undefined
 }
@@ -53,6 +58,11 @@ type RegistryEntry = {
   readonly configSchema: z.ZodType<JsonObject>
   readonly component: JSXElementConstructor<never>
   readonly label: string
+  readonly initialConfig?: Readonly<JsonObject>
+  readonly editableProperties?: Readonly<Record<string, {
+    label: string
+    control: "text" | "date" | "number" | "checkbox" | "options"
+  } | undefined>>
   readonly getDefaultValue?: (config: never) => FieldValue
   readonly validate?: (value: FieldValue, config: never) => string | undefined
 }

@@ -1,6 +1,6 @@
 # React Studio Kit
 
-React Studio Kit is a TypeScript SDK for embedding a visual form builder in React. The current development stage includes the versioned form document, typed field registry, and standalone form renderer.
+React Studio Kit is a TypeScript SDK for embedding a visual form builder in React. The visual editor builds versioned form documents that you can save and pass to the standalone renderer.
 
 ## Develop locally
 
@@ -11,6 +11,30 @@ npm ci
 npm test
 npm run build
 ```
+
+## Embed the form editor
+
+```tsx
+import { useState } from "react"
+import { createFormDocument, FormEditor } from "react-studio-kit/editor"
+import "react-studio-kit/editor/styles.css"
+
+export function OnboardingEditor() {
+  const [document, setDocument] = useState(() => createFormDocument("Team onboarding"))
+
+  return (
+    <FormEditor
+      document={document}
+      onChange={setDocument}
+      onPreviewSubmit={values => console.log(values)}
+    />
+  )
+}
+```
+
+Add a field from the palette and select it on the canvas to edit its label, submission name, required status, and type-specific properties. The host owns the saved document and receives each valid edit via `onChange`. The panel keeps invalid edits available for correction while the preview continues to show the last valid document. Answers typed in the preview stay in the renderer.
+
+The editor and renderer both use the built-in registry by default. To include custom fields, pass the same extended registry to the editor, document parser, and renderer. A custom definition can provide `initialConfig` to supply values required by its schema when a field is added from the palette. A schema that accepts `{}` can omit `initialConfig`.
 
 ## Render a saved form
 
@@ -69,6 +93,7 @@ const registry = createFieldRegistry({
     editableProperties: {
       max: { label: "Maximum", control: "number" },
     },
+    initialConfig: { max: 10 },
     getDefaultValue: () => 1,
   }),
 })

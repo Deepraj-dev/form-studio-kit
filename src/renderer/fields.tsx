@@ -27,7 +27,10 @@ const text = defineField({
       value={typeof props.value === "string" ? props.value : ""}
       onChange={event => props.onChange(event.currentTarget.value)} />
   ),
-  editableProperties: { placeholder: { label: "Placeholder", control: "text" } },
+  editableProperties: {
+    placeholder: { label: "Placeholder", control: "text" },
+    defaultValue: { label: "Default value", control: "text" },
+  },
   getDefaultValue: config => config.defaultValue ?? "",
   validate: value => typeof value === "string" ? undefined : "Enter text.",
 })
@@ -42,7 +45,10 @@ const email = defineField({
       value={typeof props.value === "string" ? props.value : ""}
       onChange={event => props.onChange(event.currentTarget.value)} />
   ),
-  editableProperties: { placeholder: { label: "Placeholder", control: "text" } },
+  editableProperties: {
+    placeholder: { label: "Placeholder", control: "text" },
+    defaultValue: { label: "Default email", control: "text" },
+  },
   getDefaultValue: config => config.defaultValue ?? "",
   validate: value => value === "" || emailAddress.safeParse(value).success
     ? undefined : "Enter a valid email address.",
@@ -78,6 +84,7 @@ const number = defineField({
   editableProperties: {
     min: { label: "Minimum", control: "number" },
     max: { label: "Maximum", control: "number" },
+    defaultValue: { label: "Default value", control: "number" },
   },
   getDefaultValue: config => config.defaultValue ?? null,
   validate: validateNumber,
@@ -85,6 +92,12 @@ const number = defineField({
 
 const select = defineField({
   label: "Select",
+  initialConfig: {
+    options: [
+      { label: "Option 1", value: "option-1" },
+      { label: "Option 2", value: "option-2" },
+    ],
+  },
   configSchema: z.strictObject({
     options: z.array(z.strictObject({
       label: z.string().trim().min(1),
@@ -106,6 +119,10 @@ const select = defineField({
       ))}
     </select>
   ),
+  editableProperties: {
+    options: { label: "Options", control: "options" },
+    defaultValue: { label: "Default option value", control: "text" },
+  },
   getDefaultValue: config => config.defaultValue ?? null,
   validate: (value, config) => value === null || config.options.some(option => option.value === value)
     ? undefined : "Choose an available option.",
@@ -133,6 +150,7 @@ const date = defineField({
         props.onChange(input.validity.badInput ? "" : input.value || null)
       }} />
   ),
+  editableProperties: { defaultValue: { label: "Default date", control: "date" } },
   getDefaultValue: config => config.defaultValue ?? null,
   validate: value => value === null || calendarDate.safeParse(value).success
     ? undefined : "Enter a valid date.",

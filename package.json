@@ -4,7 +4,7 @@
   "description": "An embeddable, schema-driven form builder SDK for React.",
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": ["./src/editor/styles.css"],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -13,9 +13,14 @@
     "./renderer": {
       "types": "./dist/renderer/index.d.ts",
       "import": "./dist/renderer/index.js"
-    }
+    },
+    "./editor": {
+      "types": "./dist/editor/index.d.ts",
+      "import": "./dist/editor/index.js"
+    },
+    "./editor/styles.css": "./src/editor/styles.css"
   },
-  "files": ["dist"],
+  "files": ["dist", "src/editor/styles.css"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && tsc -p tsconfig.test.json && node --test tests/*.test.mjs",
