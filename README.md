@@ -60,6 +60,30 @@ In **Field properties → Visibility**, choose another field under **Show based 
 
 The property is named `showWhen` and references the source field's stable ID. Comparisons use exact values, so the number `1` and the text `"1"` are different. A hidden field is excluded from validation and submission and cannot reveal fields that depend on it. If it reappears during the same session, its draft answer is restored. Deleting a source field clears rules that reference it.
 
+## Save and load JSON
+
+```ts
+import { exportFormDocument, importFormDocument } from "react-studio-kit"
+import { builtInFields } from "react-studio-kit/renderer"
+import type { FormDocument } from "react-studio-kit"
+
+export function saveForm(document: FormDocument) {
+  return exportFormDocument(document)
+}
+
+export function loadForm(json: string) {
+  const result = importFormDocument(json, builtInFields)
+  if (!result.success) {
+    return { errors: result.issues.map(issue => (
+      `${issue.path.join(".") || "document"} — ${issue.message}`
+    )) }
+  }
+  return { document: result.document, migratedFrom: result.migratedFrom }
+}
+```
+
+Export a validated document. Import JSON text with the same registry used to edit or render it. The [legacy onboarding example](tests/fixtures/legacy-onboarding-v0.json) uses schema version `0` with `key` and `props`. Import converts these to `name` and `config` in version `1`, preserves document and field IDs, and reports `migratedFrom: 0`. Current documents import without migration metadata. To validate an already decoded current document, use `parseFormDocument`.
+
 ## Render a saved form
 
 Parse the decoded JSON with the registry you plan to render with. The standalone entry point includes text, email, number, select, checkbox, and date fields.

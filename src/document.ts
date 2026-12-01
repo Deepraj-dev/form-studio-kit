@@ -76,6 +76,20 @@ const documentSchema = z.strictObject({
   fields: z.array(fieldSchema),
 })
 
+const versionHeader = z.object({
+  schemaVersion: z.number().int().nonnegative({ error: "Expected a non-negative integer schemaVersion" }),
+}, { error: "Expected a form document object" })
+
+const legacyFieldSchema = fieldSchema.pick({ id: true, type: true, label: true, required: true }).extend({
+  key: submissionName,
+  props: configSchema,
+})
+
+const legacyDocumentSchema = documentSchema.pick({ id: true, title: true }).extend({
+  schemaVersion: z.literal(0),
+  fields: z.array(legacyFieldSchema),
+})
+
 type FieldMetadata = Omit<z.infer<typeof fieldSchema>, "type" | "config">
 type FieldType<Registry> = Extract<keyof Registry, string>
 
@@ -89,11 +103,14 @@ export type FormField<Registry extends FieldRegistry = FieldRegistry> = {
 export type FormSection = z.infer<typeof sectionSchema>
 export type VisibilityRule = z.infer<typeof visibilityRuleSchema>
 
-export interface FormDocument<Registry extends FieldRegistry = FieldRegistry> {
+interface FormDocumentHeader {
   schemaVersion: typeof FORM_SCHEMA_VERSION
   id: string
   title: string
   sections?: FormSection[] | undefined
+}
+
+export type FormDocument<Registry extends FieldRegistry = FieldRegistry> = FormDocumentHeader & {
   fields: FormField<Registry>[]
 }
 
@@ -102,9 +119,15 @@ export interface DocumentIssue {
   message: string
 }
 
+type DocumentFailure = { success: false; issues: DocumentIssue[] }
+
 export type DocumentParseResult<Registry extends FieldRegistry> =
   | { success: true; document: FormDocument<Registry> }
-  | { success: false; issues: DocumentIssue[] }
+  | DocumentFailure
+
+export type DocumentImportResult<Registry extends FieldRegistry> =
+  | { success: true; document: FormDocument<Registry>; migratedFrom?: number }
+  | DocumentFailure
 
 function formatIssues(issues: readonly z.ZodIssue[], prefix: DocumentIssue["path"] = []): DocumentIssue[] {
   return issues.map(issue => ({
@@ -193,4 +216,66 @@ export function parseFormDocument<Registry extends FieldRegistry>(
   return issues.length > 0
     ? { success: false, issues }
     : { success: true, document: { ...result.data, fields } }
+}
+
+/** Serialize a validated document for storage or transfer. */
+export function exportFormDocument(document: FormDocument): string {
+  return JSON.stringify(document, null, 2)
+}
+
+/** Decode JSON, migrate a supported older format, and validate with the target registry. */
+export function importFormDocument<Registry extends FieldRegistry>(
+  json: string,
+  registry: Registry,
+): DocumentImportResult<Registry> {
+  let input: unknown
+  try {
+    input = JSON.parse(json.replace(/^\uFEFF/, ""))
+  } catch (error) {
+    const location = error instanceof SyntaxError ? error.message.match(/\bposition \d+(?: \(line \d+ column \d+\))?/)?.[0] : undefined
+    const message = location ? `Invalid JSON at ${location}.` : "Invalid JSON. Check the document syntax."
+    return { success: false, issues: [{ path: [], message }] }
+  }
+
+  const header = versionHeader.safeParse(input)
+  if (!header.success) return { success: false, issues: formatIssues(header.error.issues) }
+
+  switch (header.data.schemaVersion) {
+    case FORM_SCHEMA_VERSION:
+      return parseFormDocument(input, registry)
+    case 0:
+      return migrateV0(input, registry)
+    default:
+      return {
+        success: false,
+        issues: [{
+          path: ["schemaVersion"],
+          message: `Unsupported schemaVersion ${header.data.schemaVersion}. Supported versions are 0 and ${FORM_SCHEMA_VERSION}.`,
+        }],
+      }
+  }
+}
+
+function migrateV0<Registry extends FieldRegistry>(input: unknown, registry: Registry): DocumentImportResult<Registry> {
+  const legacy = legacyDocumentSchema.safeParse(input)
+  if (!legacy.success) return { success: false, issues: formatIssues(legacy.error.issues) }
+
+  const { id, title, fields } = legacy.data
+  const result = parseFormDocument({
+    schemaVersion: FORM_SCHEMA_VERSION,
+    id,
+    title,
+    fields: fields.map(({ key, props, ...field }) => ({ ...field, name: key, config: props })),
+  }, registry)
+
+  if (result.success) return { ...result, migratedFrom: legacy.data.schemaVersion }
+
+  // Report migrated validation failures against the original JSON property names.
+  const issues = result.issues.map(issue => {
+    const [collection, index, key, ...tail] = issue.path
+    if (collection !== "fields" || typeof index !== "number") return issue
+    const originalKey = key === "config" ? "props" : key === "name" ? "key" : key
+    return originalKey === undefined ? issue : { ...issue, path: [collection, index, originalKey, ...tail] }
+  })
+  return { success: false, issues }
 }

@@ -1,7 +1,9 @@
 import { Component, createElement } from "react"
 import { z } from "zod"
-import { createFieldRegistry, defineField, parseFormDocument } from "react-studio-kit"
+import { createFieldRegistry, defineField, exportFormDocument, importFormDocument, parseFormDocument } from "react-studio-kit"
 import type { FieldComponentProps } from "react-studio-kit"
+import { FormEditor } from "react-studio-kit/editor"
+import { FormRenderer } from "react-studio-kit/renderer"
 
 const rating = defineField({
   label: "Rating",
@@ -34,9 +36,14 @@ const toggle = defineField({
 
 const registry = createFieldRegistry({ rating, toggle })
 declare const input: unknown
-const result = parseFormDocument(input, registry)
+declare const json: string
+const results = [parseFormDocument(input, registry), importFormDocument(json, registry)]
 
-if (result.success) {
+for (const result of results) {
+  if (!result.success) continue
+  exportFormDocument(result.document)
+  createElement(FormEditor, { document: result.document, registry, onChange: () => {} })
+  createElement(FormRenderer, { document: result.document, registry, onSubmit: () => {} })
   for (const field of result.document.fields) {
     if (field.type === "rating") {
       field.config.max.toFixed()

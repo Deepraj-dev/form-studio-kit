@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 0,
+  "id": "legacy-onboarding",
+  "title": "Legacy team onboarding",
+  "fields": [
+    {
+      "id": "full-name",
+      "type": "text",
+      "key": "fullName",
+      "label": "Full name",
+      "required": true,
+      "props": { "placeholder": "Your full name" }
+    },
+    {
+      "id": "work-email",
+      "type": "email",
+      "key": "workEmail",
+      "label": "Work email",
+      "required": true,
+      "props": { "defaultValue": "avery@example.com" }
+    }
+  ]
+}
