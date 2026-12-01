@@ -70,6 +70,7 @@ export function duplicateField(document: FormDocument, id: string) {
     name: uniqueName(fields, source.name),
     label: `${source.label} copy`,
     config: structuredClone(source.config),
+    ...(source.showWhen ? { showWhen: { ...source.showWhen } } : {}),
   }
   fields.splice(index + 1, 0, copy)
   return { document: { ...document, fields }, selectedId: copy.id }
@@ -80,7 +81,12 @@ export function deleteField(document: FormDocument, id: string) {
   const index = visible.findIndex(field => field.id === id)
   if (index < 0) return undefined
 
-  const fields = document.fields.filter(field => field.id !== id)
+  const fields = document.fields.filter(field => field.id !== id).map(field => {
+    if (field.showWhen?.fieldId !== id) return field
+    const remaining = { ...field }
+    delete remaining.showWhen
+    return remaining
+  })
   return { document: { ...document, fields }, selectedId: (visible[index + 1] ?? visible[index - 1])?.id }
 }
 

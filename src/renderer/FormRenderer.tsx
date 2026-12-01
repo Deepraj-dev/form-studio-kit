@@ -3,10 +3,9 @@
 import { useEffect, useId, useRef, useState } from "react"
 import type { FormEvent } from "react"
 import type { FormDocument } from "../document.js"
-import { groupFields } from "../layout.js"
 import type { FieldRegistry } from "../registry.js"
 import { builtInFields } from "./fields.js"
-import { resolveFields, submitFields, validateFields } from "./submission.js"
+import { resolveVisibleGroups, submitFields, validateFields } from "./submission.js"
 import type { FieldDraft, SubmittedValues } from "./submission.js"
 
 export interface FormRendererProps {
@@ -27,10 +26,7 @@ function FormInstance({ document, registry = builtInFields, onSubmit, submitLabe
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [drafts, setDrafts] = useState<ReadonlyMap<string, FieldDraft>>(() => new Map())
   const [failure, setFailure] = useState<{ inputId: string } | null>(null)
-  const groups = groupFields(document).map(group => ({
-    section: group.section,
-    fields: resolveFields(group.fields, registry, drafts),
-  }))
+  const groups = resolveVisibleGroups(document, registry, drafts)
   const fields = groups.flatMap(group => group.fields)
   const errors = failure ? validateFields(fields) : undefined
 

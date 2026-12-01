@@ -1,6 +1,8 @@
-import type { FormField } from "../document.js"
+import type { FormDocument, FormField } from "../document.js"
+import { groupFields } from "../layout.js"
 import { getRegistryEntry } from "../registry.js"
 import type { FieldDefinition, FieldRegistry, FieldValue, JsonObject } from "../registry.js"
+import { visibleFieldIds } from "../visibility.js"
 
 export type SubmittedValues = Record<string, FieldValue>
 
@@ -30,6 +32,22 @@ export function resolveFields(
     const value = draft?.type === field.type ? draft.value : definition.getDefaultValue?.(field.config) ?? null
     return { field, definition, value }
   })
+}
+
+export function resolveVisibleGroups(
+  document: FormDocument,
+  registry: FieldRegistry,
+  drafts: ReadonlyMap<string, FieldDraft>,
+) {
+  const groups = groupFields(document).map(group => ({
+    section: group.section,
+    fields: resolveFields(group.fields, registry, drafts),
+  }))
+  if (!document.fields.some(field => field.showWhen)) return groups
+
+  const answers = new Map(groups.flatMap(group => group.fields.map(({ field, value }) => [field.id, value] as const)))
+  const visible = visibleFieldIds(document.fields, answers)
+  return groups.map(group => ({ ...group, fields: group.fields.filter(({ field }) => visible.has(field.id)) }))
 }
 
 export function validateFields(fields: readonly ResolvedField[]): Map<string, string> {

@@ -150,3 +150,5 @@
   cursor: default;
   border-color: var(--rsk-line);
 }
+
+.rsk-editor__visibility { display: grid; gap: .65rem; }

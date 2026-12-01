@@ -44,6 +44,22 @@ The editor keeps up to 100 undo steps in memory. Pass the document received by `
 
 The editor and renderer both use the built-in registry by default. To include custom fields, pass the same extended registry to the editor, document parser, and renderer. A custom definition can provide `initialConfig` to supply values required by its schema when a field is added from the palette. A schema that accepts `{}` can omit `initialConfig`.
 
+### Make a field conditional
+
+In **Field properties → Visibility**, choose another field under **Show based on**, then choose **Equals** or **Does not equal** and the answer to compare. For example, set **Company name** to appear when **Account type** equals **Business**. The editor saves the condition on the dependent field:
+
+```json
+{
+  "showWhen": {
+    "fieldId": "account",
+    "operator": "equals",
+    "value": "business"
+  }
+}
+```
+
+The property is named `showWhen` and references the source field's stable ID. Comparisons use exact values, so the number `1` and the text `"1"` are different. A hidden field is excluded from validation and submission and cannot reveal fields that depend on it. If it reappears during the same session, its draft answer is restored. Deleting a source field clears rules that reference it.
+
 ## Render a saved form
 
 Parse the decoded JSON with the registry you plan to render with. The standalone entry point includes text, email, number, select, checkbox, and date fields.

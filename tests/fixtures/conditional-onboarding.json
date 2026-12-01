@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "conditional-onboarding",
+  "title": "Team onboarding",
+  "sections": [{ "id": "company", "title": "Company details" }],
+  "fields": [
+    {
+      "id": "account",
+      "type": "select",
+      "name": "accountType",
+      "label": "Account type",
+      "config": {
+        "options": [
+          { "label": "Personal", "value": "personal" },
+          { "label": "Business", "value": "business" }
+        ],
+        "defaultValue": "personal"
+      }
+    },
+    {
+      "id": "company-name",
+      "type": "text",
+      "name": "companyName",
+      "label": "Company name",
+      "sectionId": "company",
+      "required": true,
+      "config": {},
+      "showWhen": { "fieldId": "account", "operator": "equals", "value": "business" }
+    }
+  ]
+}

@@ -4,6 +4,9 @@ import { getRegistryEntry } from "../registry.js"
 import type { FieldRegistry, JsonValue } from "../registry.js"
 import { updateField } from "./document-edits.js"
 import type { EditorChange } from "./history.js"
+import { readOptions } from "./options.js"
+import type { SelectOption } from "./options.js"
+import { VisibilityProperties } from "./VisibilityProperties.js"
 
 interface FieldPropertiesProps {
   document: FormDocument
@@ -22,21 +25,6 @@ interface PropertyEdit {
   revision: number
 }
 
-type Option = {
-  label: string
-  value: string
-}
-
-function readOptions(value: JsonValue | undefined): Option[] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap(option => (
-    option && typeof option === "object" && !Array.isArray(option)
-      && typeof option.label === "string" && typeof option.value === "string"
-      ? [{ label: option.label, value: option.value }]
-      : []
-  ))
-}
-
 function OptionProperties({ label, value, onChange }: {
   label: string
   value: JsonValue | undefined
@@ -51,7 +39,7 @@ function OptionProperties({ label, value, onChange }: {
     onChange([...options, { label: `Option ${next}`, value: `option-${next}` }])
   }
 
-  function edit(index: number, key: keyof Option, value: string) {
+  function edit(index: number, key: keyof SelectOption, value: string) {
     onChange(options.map((option, position) => position === index ? { ...option, [key]: value } : option), `${index}:${key}`)
   }
 
@@ -167,6 +155,12 @@ export function FieldProperties({ document, field, registry, onChange, revision,
           </label>
         )
       })}
+      <VisibilityProperties fields={document.fields} field={draft} onChange={(rule, continuous) => {
+        const next = { ...draft }
+        if (rule) next.showWhen = rule
+        else delete next.showWhen
+        edit(next, continuous ? `visibility:${field.id}:value` : undefined)
+      }} />
       {current && errorId && (
         <div id={errorId} role="alert" className="rsk-editor__errors">
           <p>Fix these properties to update the preview.</p>

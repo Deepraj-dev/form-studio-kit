@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { getRegistryEntry } from "./registry.js"
 import type { FieldRegistry, JsonObject, JsonValue } from "./registry.js"
+import { cyclicVisibilityFields } from "./visibility.js"
 
 export const FORM_SCHEMA_VERSION = 1
 
@@ -46,6 +47,12 @@ function isJsonObject(value: unknown): value is JsonObject {
 
 const configSchema = z.custom<JsonObject>(isJsonObject, "Expected a JSON configuration object")
 
+const visibilityRuleSchema = z.strictObject({
+  fieldId: stableId,
+  operator: z.enum(["equals", "notEquals"]),
+  value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
+})
+
 const fieldSchema = z.strictObject({
   id: stableId,
   type: nonBlank,
@@ -53,6 +60,7 @@ const fieldSchema = z.strictObject({
   label: nonBlank,
   required: z.boolean().optional(),
   sectionId: stableId.optional(),
+  showWhen: visibilityRuleSchema.optional(),
   config: configSchema,
 })
 
@@ -79,6 +87,7 @@ export type FormField<Registry extends FieldRegistry = FieldRegistry> = {
 }[FieldType<Registry>]
 
 export type FormSection = z.infer<typeof sectionSchema>
+export type VisibilityRule = z.infer<typeof visibilityRuleSchema>
 
 export interface FormDocument<Registry extends FieldRegistry = FieldRegistry> {
   schemaVersion: typeof FORM_SCHEMA_VERSION
@@ -120,6 +129,8 @@ export function parseFormDocument<Registry extends FieldRegistry>(
   const ids = new Set([result.data.id])
   const sectionIds = new Set<string>()
   const fieldNames = new Set<string>()
+  const fieldIds = new Set(result.data.fields.map(field => field.id))
+  const cyclicFields = cyclicVisibilityFields(result.data.fields)
   const fields: FormField<Registry>[] = []
 
   for (const [index, section] of (result.data.sections ?? []).entries()) {
@@ -139,6 +150,18 @@ export function parseFormDocument<Registry extends FieldRegistry>(
 
     if (field.sectionId !== undefined && !sectionIds.has(field.sectionId)) {
       issues.push({ path: [...path, "sectionId"], message: `Unknown section "${field.sectionId}"` })
+    }
+
+    if (field.showWhen) {
+      const sourceId = field.showWhen.fieldId
+      const rulePath = [...path, "showWhen", "fieldId"]
+      if (sourceId === field.id) {
+        issues.push({ path: rulePath, message: "A field cannot depend on itself" })
+      } else if (!fieldIds.has(sourceId)) {
+        issues.push({ path: rulePath, message: `Unknown visibility source field "${sourceId}"` })
+      } else if (cyclicFields.has(field.id)) {
+        issues.push({ path: rulePath, message: "Visibility rules cannot form a cycle" })
+      }
     }
 
     if (fieldNames.has(field.name)) {
