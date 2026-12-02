@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { GitFork, Package } from "lucide-react"
 import type { ReactNode } from "react"
+import { CursorTrail } from "../components/cursor-trail"
 import { logoPath, npmUrl, repositoryUrl } from "../components/links"
 import { SiteNav } from "../components/site-nav"
 import { initializeTheme } from "../components/theme-settings"
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
         </footer>
+        <CursorTrail />
       </body>
     </html>
   )

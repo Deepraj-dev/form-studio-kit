@@ -94,6 +94,21 @@ svg { flex-shrink: 0; }
 .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .route-content { min-width: 0; }
 
+.site-cursor-trail { display: none; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .site-cursor-trail { display: block; position: fixed; inset: 0; z-index: 900; pointer-events: none; overflow: clip; }
+  .site-cursor-trail span {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 1.55rem;
+    height: 1.55rem;
+    translate: -50% -50%;
+    border: 1px solid color-mix(in srgb, var(--accent) 68%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+}
+
 .site-header { background: var(--paper); border-bottom: 1px solid var(--line); }
 .site-header__inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .9rem; min-height: 4.5rem; }
 .brand { display: inline-flex; align-items: center; gap: .6rem; width: fit-content; color: var(--ink); text-decoration: none; font-weight: 800; letter-spacing: -.035em; }

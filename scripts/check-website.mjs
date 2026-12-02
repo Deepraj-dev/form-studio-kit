@@ -61,6 +61,7 @@ for (const { path, title, anchor } of routes) {
   const theme = html.match(/<script id="site-theme">([\s\S]*?)<\/script>/)?.[1]
   assert.ok(theme && html.indexOf('id="site-theme"') < html.indexOf("<body"), `Missing pre-paint theme script on ${path}`)
   assert.ok(html.includes('class="theme-toggle"'), `Missing theme switch on ${path}`)
+  assert.ok(html.includes('class="site-cursor-trail" aria-hidden="true"'), `Missing decorative cursor trail on ${path}`)
   for (const [saved, systemDark, expected] of [[null, true, "dark"], ["dark", false, "dark"], ["light", true, "light"], ["invalid", false, "light"], [undefined, true, "dark"]]) {
     const dataset = {}
     runInNewContext(theme, {
@@ -179,6 +180,21 @@ if (options.browser) {
     }
     await page.route(`${origin}/**`, pageRoute)
 
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await page.goto(origin + base + "/")
+    const trail = page.locator(".site-cursor-trail")
+    await trail.waitFor()
+    assert.equal(await trail.evaluate(element => getComputedStyle(element).pointerEvents), "none")
+    await page.mouse.move(145, 220, { steps: 5 })
+    await page.waitForFunction(() => {
+      const ring = document.querySelector(".site-cursor-trail span")
+      return Number(getComputedStyle(ring).opacity) > .15
+        && Math.abs(ring.getBoundingClientRect().x + ring.getBoundingClientRect().width / 2 - 145) < 6
+    })
+    await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".site-cursor-trail span")).opacity) < .01)
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await trail.waitFor({ state: "hidden" })
+
     await page.emulateMedia({ colorScheme: "dark" })
     await page.goto(origin + base + "/docs/")
     const lightToggle = page.getByRole("button", { name: "Switch to light mode" })
@@ -198,6 +214,10 @@ if (options.browser) {
     const narrowPage = await browser.newPage({ isMobile: true, hasTouch: true, reducedMotion: "reduce" })
     try {
       await narrowPage.route(`${origin}/**`, pageRoute)
+      await narrowPage.emulateMedia({ reducedMotion: "no-preference" })
+      await narrowPage.goto(origin + base + "/")
+      assert.equal(await narrowPage.locator(".site-cursor-trail").isVisible(), false)
+      await narrowPage.emulateMedia({ reducedMotion: "reduce" })
       for (const width of [320, 390, 768, 1024, 1440]) {
         await narrowPage.setViewportSize({ width, height: 844 })
         for (const { path } of routes) {
